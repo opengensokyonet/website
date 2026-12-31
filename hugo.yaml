@@ -24,18 +24,24 @@ markup:
 
 menu:
   main:
+    - name: Docs
+      pageRef: /docs
+      weight: 1
     - name: Blog
       pageRef: /blog
-      weight: 1
+      weight: 2
+    - name: QUIC Interop Results
+      url: "https://opengensokyo.net/interop/"
+      weight: 3
     - name: About
       pageRef: /about
-      weight: 2
+      weight: 4
     - name: Search
-      weight: 3
+      weight: 5
       params:
         type: search
     - name: GitHub
-      weight: 4
+      weight: 6
       url: "https://github.com/opengensokyonet"
       params:
         icon: github

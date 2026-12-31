@@ -15,30 +15,40 @@ layout: hextra-home
 {{< /hextra/hero-subtitle >}}
 </div>
 
-<div class="hx:mb-12">
+<div class="hx:mb-12 hx:flex hx:flex-wrap hx:gap-4">
+{{< hextra/hero-button text="Getting started" link="docs/getting-started" >}}
+{{< hextra/hero-button text="Developer docs" link="docs" >}}
 {{< hextra/hero-button text="About the project" link="about" >}}
 </div>
 
 {{< hextra/feature-grid >}}
   {{< hextra/feature-card
     title="Open"
-    subtitle="The protocols and implementations are open; anyone can implement them and run the services and infrastructure themselves. A service's identity can be self-certifying, so trusting it does not depend on any certificate authority."
+    subtitle="The protocols and implementations are open; anyone can implement them and run the services and infrastructure themselves. Our protocol design includes self-certifying service identities that do not depend on any certificate authority."
   >}}
   {{< hextra/feature-card
     title="Compatible"
-    subtitle="Built on QUIC, HTTP/3 and TLS. New capabilities are added through negotiated extensions; with peers that do not support them, connections work like ordinary ones."
+    subtitle="Built on QUIC, HTTP/3 and TLS 1.3. New capabilities are added through negotiated extensions or clean transport layers; with peers that do not support them, connections work like ordinary ones."
   >}}
   {{< hextra/feature-card
     title="Private"
-    subtitle="Connections reveal as little as possible to the network and to the infrastructure they pass through, down to which service a client is reaching."
+    subtitle="Long-term protocol design aims to reveal as little as possible to the network and to the infrastructure connections pass through, down to which service a client is reaching."
   >}}
 {{< /hextra/feature-grid >}}
 
 <div class="content hx:mt-12 hx:w-full">
 
+## Current status
+
 {{< callout type="info" >}}
-**Status: early implementation.** [sakuya](https://github.com/opengensokyonet/sakuya), the project's QUIC implementation in Rust, completes handshakes and exchanges data with other QUIC implementations; its APIs are experimental, and there is no release yet. The protocols built on it are still being designed. Code, including sakuya and [nitori](https://github.com/opengensokyonet/nitori), is developed in the open on GitHub.
+Open Gensokyo Network is under active development. The Rust protocol stack is in an experimental alpha preview (requiring nightly Rust for the protocol crates), while higher-level identity and privacy protocols remain in the design stage.
 {{< /callout >}}
+
+- **Available today:** Foundational async calls, I/O, codecs, connection drivers, buffers, and crypto traits ([nitori](https://github.com/opengensokyonet/nitori), `0.1.0-alpha.2` on crates.io) and error handling ([nitori_snafu](https://github.com/opengensokyonet/snafu), `0.1.0-alpha.2` on crates.io, with `nitori_snafu_derive` `0.1.0-alpha.1`). Above `nitori`, TLS 1.3 ([kasen](https://github.com/opengensokyonet/kasen)), HTTP semantics ([iku](https://github.com/opengensokyonet/iku)), HTTP/1.1 ([kyouko](https://github.com/opengensokyonet/kyouko)), HTTP/2 ([kosuzu](https://github.com/opengensokyonet/kosuzu)), and MOQT (`draft-23`, [mystia](https://github.com/opengensokyonet/mystia)) are in `0.1.0-alpha.1` pre-release; QUIC v1/v2 ([sakuya](https://github.com/opengensokyonet/sakuya)) and HTTP/3 + WebTransport ([hatate](https://github.com/opengensokyonet/hatate)) are runnable from Git `main` targeting `0.1.0-alpha.1`.
+- **Experimental integrations:** NAT traversal and hole punching over Multipath QUIC ([yukari](https://github.com/opengensokyonet/yukari), Git `main`) requires static Multipath + Yukari connection composition and external address-discovery/probing drivers; Media over QUIC (`mystia`) currently ships an in-memory transport, with Raw QUIC (`sakuya`) and WebTransport (`hatate`) transport adapters planned.
+- **Protocol design:** Self-certifying service identity and higher-level privacy protocols built on top of this stack are still being designed and are not yet implemented in the Rust crates.
+
+Start with [Getting Started](/docs/getting-started/), browse the [Developer Documentation](/docs/), or inspect daily [QUIC Interop Results](https://opengensokyo.net/interop/).
 
 ## Latest from the blog
 
