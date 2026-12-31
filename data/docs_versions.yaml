@@ -30,29 +30,29 @@ versions:
         url: "https://crates.io/crates/kasen"
       mystia:
         version: "0.1.0-alpha.1"
-        source: "crates.io (rolling)"
+        source: "crates.io"
         url: "https://crates.io/crates/mystia"
       iku:
-        version: "0.1.0-alpha.1 (staged)"
-        source: "Git main"
-        url: "https://github.com/opengensokyonet/iku"
+        version: "0.1.0-alpha.1"
+        source: "crates.io"
+        url: "https://crates.io/crates/iku"
       kyouko:
-        version: "0.1.0-alpha.1 (staged)"
-        source: "Git main"
-        url: "https://github.com/opengensokyonet/kyouko"
+        version: "0.1.0-alpha.1"
+        source: "crates.io"
+        url: "https://crates.io/crates/kyouko"
       kosuzu:
-        version: "0.1.0-alpha.1 (staged)"
-        source: "Git main"
-        url: "https://github.com/opengensokyonet/kosuzu"
+        version: "0.1.0-alpha.1"
+        source: "crates.io"
+        url: "https://crates.io/crates/kosuzu"
       sakuya:
-        version: "main@5eb73142"
+        version: "main@ae1795e9"
         source: "Git main"
         url: "https://github.com/opengensokyonet/sakuya"
       hatate:
-        version: "main@8f9e286"
+        version: "main@5ab1822"
         source: "Git main"
         url: "https://github.com/opengensokyonet/hatate"
       yukari:
-        version: "main@7cc12e41"
+        version: "main@2f65900"
         source: "Git main"
         url: "https://github.com/opengensokyonet/yukari"
