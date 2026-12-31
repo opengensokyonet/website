@@ -16,7 +16,7 @@ params:
 
 Multiplexed connections—QUIC, HTTP/2, HTTP/3, WebTransport, and MOQT—maintain a dynamic hierarchy of state (connection root, handshake/established phases, paths, streams, timers, and negotiated extensions) accessed by multiple concurrent async loops.
 
-`nitori_driver` (`#![forbid(unsafe_code)]`, `#![no_std]` with `alloc`) coordinates that state tree under a single owner built on [`nitori_call`](/docs/0.1-alpha/nitori/calls/)'s `LentCall`, parameterized by a [`MonotonicClock`](/docs/0.1-alpha/nitori/runtime/clocks/). Protocol extensions live in separate crates, declare their state, calls, and reactions with `part!`, and assemble statically with `composition!` on top of [`nitori_hetero`](/docs/0.1-alpha/nitori/primitives/)—eliminating virtual tables and implicit per-component locks inside the connection tree, while an outer host can still wrap `Driver<Q>` in a single-threaded `RefCell` or a `Mutex` (via [`nitori_sync`](/docs/0.1-alpha/nitori/runtime/sync/)) paired with `OuterWake` when external handles share access.
+`nitori_driver` (`#![forbid(unsafe_code)]`, `#![no_std]` with `alloc`) coordinates that state tree under a single owner built on [`nitori_call`](/docs/0.1-alpha/nitori/calls/)'s `LentCall`, parameterized by a [`MonotonicClock`](/docs/0.1-alpha/nitori/runtime/clocks/). Protocol extensions live in separate crates, declare their state, calls, and reactions with `part!`, and assemble statically with `composition!` on top of [`nitori_hetero`](/docs/0.1-alpha/nitori/hetero/)—eliminating virtual tables and implicit per-component locks inside the connection tree, while an outer host can still wrap `Driver<Q>` in a single-threaded `RefCell` or a `Mutex` (via [`nitori_sync`](/docs/0.1-alpha/nitori/runtime/sync/)) paired with `OuterWake` when external handles share access.
 
 {{< cards >}}
   {{< card link="timers" title="Driver Timers (nitori_driver_timer)" subtitle="Attaching TimerTable and the root FireTimers call as an ordinary Part<Q>, TimerCallPriority, and a runnable ManualClock walkthrough." >}}
@@ -43,7 +43,7 @@ Step sequence:
 
 Protocol code defines tree structure via `NodeKind` types specifying:
 
-- `Children`: a heterogeneous list ([`nitori_hetero::List!`](/docs/0.1-alpha/nitori/primitives/)) of child stores—`SlotVec<Key, ChildKind>` for keyed collections (streams, paths) and `AtMostOne<ChildKind>` for optional singletons (handshake phase, recovery layer).
+- `Children`: a heterogeneous list ([`nitori_hetero::List!`](/docs/0.1-alpha/nitori/hetero/)) of child stores—`SlotVec<Key, ChildKind>` for keyed collections (streams, paths) and `AtMostOne<ChildKind>` for optional singletons (handshake phase, recovery layer).
 - `Start`: initialization data passed when adding a node.
 - `Request` and `Handler`: structural request enum and its `HandleRequest` handler (defaulting to `!` and `NoRequests`).
 
@@ -72,7 +72,7 @@ If two needs in one loan could alias an exclusive borrow, `composition!` rejects
 
 Extension crates define independent `part!` blocks contributing `components`, `calls`, `reactions`, and shared capability handlers, and re-export declarations via `#[nitori_driver::reexport_declarations(...)]`. At the connection assembly site, `composition!` checks every borrow plan and compiles all active parts into one concrete `Composition` type.
 
-All heterogeneous part lists, argument lists (`ArgsOf<L>`), child store lists, and lent view tuples (`list_pat![...]`) are backed by `nitori_hetero`'s 7-element segmented lists and sums—see [Core Primitives (`nitori_hetero`)](/docs/0.1-alpha/nitori/primitives/) for the underlying layout and `Sculpt` / `PartsError` mechanics.
+All heterogeneous part lists, argument lists (`ArgsOf<L>`), child store lists, and lent view tuples (`list_pat![...]`) are backed by `nitori_hetero`'s 7-element segmented lists and sums—see [Heterogeneous Lists & Sums (`nitori_hetero`)](/docs/0.1-alpha/nitori/hetero/) for the underlying layout and `Sculpt` / `PartsError` mechanics.
 
 ### 4. Structural requests, reactions, and `settle` semantics
 

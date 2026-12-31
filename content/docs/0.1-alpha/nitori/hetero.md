@@ -1,22 +1,18 @@
 ---
-title: "Core Primitives (nitori_hetero)"
-linkTitle: Core Primitives
+title: "Heterogeneous Lists & Sums (nitori_hetero)"
+linkTitle: Heterogeneous Types
 weight: 50
 toc: true
-sidebar:
-  open: false
 aliases:
+  - /docs/nitori/hetero/
   - /docs/nitori/primitives/
+  - /docs/0.1-alpha/nitori/primitives/
 params:
   docsCrates:
     - nitori
 ---
 
-`nitori_hetero` (`#![no_std]`, `#![forbid(unsafe_code)]`, **`core`-only**, no `alloc`) provides canonical segmented heterogeneous lists, ordered sums, and transparent error sums. Together with [`nitori_id` and `nitori_iter`](/docs/0.1-alpha/nitori/primitives/ids-and-iter/), it supplies the zero-allocation building blocks that power static multi-crate composition in [`nitori_driver`](/docs/0.1-alpha/nitori/drivers/), disjoint type registries in [`nitori_tlv`](/docs/0.1-alpha/nitori/codecs/tlv/), and QUIC/NAT extension wiring in `sakuya` and `yukari`.
-
-{{< cards >}}
-  {{< card link="ids-and-iter" title="IDs & Lending Iterators (nitori_id, nitori_iter)" subtitle="Process-unique never-reused identifiers (UniqueId, Identity) and borrow-lending iterators (LendNext, FromIter)." >}}
-{{< /cards >}}
+`nitori_hetero` (`#![no_std]`, `#![forbid(unsafe_code)]`, **`core`-only**, no `alloc`) provides canonical segmented heterogeneous lists, ordered sums, and transparent error sums. It supplies the zero-allocation, zero-vtable building blocks that power static multi-crate composition in [`nitori_driver`](/docs/0.1-alpha/nitori/drivers/), disjoint type registries in [`nitori_tlv`](/docs/0.1-alpha/nitori/codecs/tlv/), and QUIC/NAT extension wiring in `sakuya` and `yukari`.
 
 ---
 
@@ -31,14 +27,27 @@ Ordinary cons-list heterogeneous tuples (`(A, (B, (C, ...)))`) grow linearly in 
 
 ---
 
-## 2. Heterogeneous lists, ordered sums, and transparent `PartsError`
+## 2. Core abstractions
 
-| Primitive | Key types & macros | Role in the stack |
-| --- | --- | --- |
-| **Heterogeneous lists** (`nitori_hetero::list`) | `List![...]`, `list![...]`, `list_pat![...]`, `List0`..`List7`, `Concat`, `Sculpt`, `Selection` | Expresses `NodeKind::Children`, `Needs`, `ArgsOf<L>`, and `PartList` in `nitori_driver`; constructs argument lists and destructures lent views (`let list_pat![hub, requests] = view.needs();`); extracts subsets by type via `sculpt()`. |
-| **Ordered sums** (`nitori_hetero::sum`, `position`) | `Sum![...]`, `Sum0`..`Sum7`, `inject`, `get`, `take`, `In<P>`, `Next<I>` | Selects unique alternatives by type or addresses duplicate types unambiguously via segment-local positions (`In<0>`, `Next<In<6>>`) without heap allocation. |
-| **Transparent error sums** (`nitori_hetero::error`) | `ErrorSum`, `PartsError<C>` | Wraps any `ErrorSum` and delegates `Display` and `core::error::Error::source` transparently to the active variant without boxing or erasing the concrete error types. |
-| **Shape-iteration macros** | `for_list_shapes!`, `for_sum_shapes!`, `for_list_sum_shapes!` | Generates trait implementations across `(List0, Sum0)` and `(List1..List7, Sum1..Sum7)` for custom recursive traits over arbitrary-length lists and sums. |
+### Heterogeneous lists (`nitori_hetero::list`)
+
+- **Key items:** `List![...]`, `list![...]`, `list_pat![...]`, `List0`..`List7`, `Concat`, `Sculpt`, `Selection`.
+- **Role in the stack:** expresses `NodeKind::Children`, `Needs`, `ArgsOf<L>`, and `PartList` in `nitori_driver`; constructs argument lists and destructures lent views (`let list_pat![hub, requests] = view.needs();`); extracts typed subsets cleanly via `sculpt()`.
+
+### Ordered sums (`nitori_hetero::sum`, `nitori_hetero::position`)
+
+- **Key items:** `Sum![...]`, `Sum0`..`Sum7`, `inject`, `get`, `take`, `In<P>`, `Next<I>`.
+- **Role in the stack:** selects unique alternatives by type or addresses duplicate types unambiguously via segment-local positions (`In<0>`, `Next<In<6>>`) with zero heap allocation.
+
+### Transparent error sums (`nitori_hetero::error`)
+
+- **Key items:** `ErrorSum`, `PartsError<C>`.
+- **Role in the stack:** wraps any `ErrorSum` and delegates `Display` and `core::error::Error::source` transparently to the active variant without boxing or erasing concrete error types.
+
+### Shape-iteration macros
+
+- **Key items:** `for_list_shapes!`, `for_sum_shapes!`, `for_list_sum_shapes!`.
+- **Role in the stack:** generates trait implementations across `(List0, Sum0)` and `(List1..List7, Sum1..Sum7)` when defining custom recursive traits over arbitrary-length lists and sums.
 
 ---
 
@@ -74,9 +83,3 @@ let err = PartsError::<Errors>::new(inject("x".parse::<u8>().unwrap_err()));
 assert!(err.get().as_error().is::<core::num::ParseIntError>());
 assert!(err.source().is_none());
 ```
-
----
-
-## Subsection
-
-- [IDs & Lending Iterators (`nitori_id`, `nitori_iter`)](/docs/0.1-alpha/nitori/primitives/ids-and-iter/) — Process-unique identifiers (`UniqueId`, `Identity`) and borrow-lending iterators (`LendNext`, `FromIter`).

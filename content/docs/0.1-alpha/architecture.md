@@ -88,7 +88,7 @@ Every protocol repository builds on `nitori`. Rather than treating `nitori` as o
 | **3. State trees & scheduling** | `nitori_driver`, `nitori_driver_macros`, `nitori_driver_timer` | How do concurrent protocol loops and modular extension crates share one connection state tree and coordinate structural edits, priorities, and timers without re-entrancy hazards? |
 | **4. Storage & host capabilities** | `nitori_buffer`, `nitori_bytes`, `nitori_crypto`, `nitori_clock`, `nitori_runtime`, `nitori_sync`, `nitori_hetero`, `nitori_id`, `nitori_iter` | Where are received bytes stored and bounded, how are clocks, tasks, locks, and crypto backends injected, and how are parts composed statically? |
 
-See the **[Nitori Foundations](/docs/0.1-alpha/nitori/)** section for full contracts and runnable examples across all four pillars (organized into nine bottom-up topics).
+See the **[Nitori Foundations](/docs/0.1-alpha/nitori/)** section for dedicated guides and runnable examples across each Nitori mechanism.
 
 ### Separation of `no_std` protocol cores and host adapters
 

@@ -16,20 +16,22 @@ params:
 
 `nitori` (`0.1.0-alpha.2` on crates.io, 22 crates total including the umbrella) and `nitori_snafu` (`0.1.0-alpha.2`) provide the shared runtime-independent building blocks used across TLS 1.3, QUIC, HTTP/1.1–3, WebTransport, NAT traversal, and MOQT.
 
-## Reading order across Nitori's nine topics
+## Reading order across Nitori
 
-The Nitori documentation is organized in bottom-up dependency order—from single-poll resource lending and streaming I/O up through structured codecs, buffers, core primitives, host runtime traits, connection drivers, cryptography, and conditional error handling:
+The Nitori documentation is organized in bottom-up dependency order—each distinct topic has its own page, with subsections reserved strictly for closely coupled child modules and implementations:
 
 {{< cards >}}
   {{< card link="calls" title="1. Calls (nitori_call)" subtitle="Single-poll resource lending, ReceiverFamily/ReceiverAccess/LentAccess, #[call], ControlFlow yields, and compile-time borrow & Send boundaries." >}}
-  {{< card link="io" title="2. Streaming I/O (nitori_io)" subtitle="Core byte vs. item capabilities, segments & Combine metadata, WriteLent/WriteUnit — plus subsections for Operations and Adapters & Bridges." >}}
-  {{< card link="codecs" title="3. Structured Codecs (nitori_codec)" subtitle="DecodeOn/EncodeOn, staged decoding (MapIo/KeepsIo), BoundedPayload, Whole/PoisonState — plus subsection for TLV Framing (nitori_tlv)." >}}
-  {{< card link="buffers" title="4. Buffers & Bytes (nitori_bytes, nitori_buffer)" subtitle="Independent read cursors, Join/SplitTo, and the 5-primitive storage guide — plus subsection for Paged Reassembly & Quotas." >}}
-  {{< card link="primitives" title="5. Core Primitives (nitori_hetero, nitori_id, nitori_iter)" subtitle="7-element segmented heterogeneous lists/sums and PartsError — plus subsection for Process-Unique IDs & Lending Iterators." >}}
-  {{< card link="runtime" title="6. Host & Runtime Traits (nitori_clock, nitori_runtime, nitori_sync)" subtitle="Runtime-independent host boundary before drivers — with subsections for Clocks, Tasks & Trackers, and Synchronization." >}}
-  {{< card link="drivers" title="7. Connection Drivers (nitori_driver)" subtitle="Single-owner typed state trees, part!/composition!, structural requests, settle, and OuterWake — plus subsection for Driver Timers." >}}
-  {{< card link="crypto" title="8. Cryptography (nitori_crypto)" subtitle="Issuer/Supported<C, A> type-branded capability traits and protocol bounds — plus subsection for Ring & AWS-LC Backends." >}}
-  {{< card link="errors" title="9. Error Handling (nitori_snafu)" subtitle="Conditional Debug/Display/Error bounds for generic protocol errors, source chains, and MSRV stratification." >}}
+  {{< card link="io" title="2. Streaming I/O (nitori_io)" subtitle="Core byte vs. item capabilities, segments & Combine metadata, WriteLent/WriteUnit — with subsections for Operations and Adapters & Bridges." >}}
+  {{< card link="codecs" title="3. Structured Codecs (nitori_codec)" subtitle="DecodeOn/EncodeOn, staged decoding (MapIo/KeepsIo), BoundedPayload, Whole/PoisonState — with subsection for TLV Framing (nitori_tlv)." >}}
+  {{< card link="buffers" title="4. Buffers & Bytes (nitori_bytes, nitori_buffer)" subtitle="Independent read cursors, Join/SplitTo, and storage selection — with subsection for Paged Reassembly & Quotas." >}}
+  {{< card link="hetero" title="5. Heterogeneous Types (nitori_hetero)" subtitle="Canonical 7-element segmented lists, ordered sums, Sculpt, and transparent PartsError for static multi-crate composition." >}}
+  {{< card link="id" title="6. Process-Unique IDs (nitori_id)" subtitle="Never-reused UniqueId allocation and type-tagged Identity ownership tokens with anti-forgery bounds." >}}
+  {{< card link="iter" title="7. Lending Iterators (nitori_iter)" subtitle="Borrow-lending iteration via LendNext on &mut I without GAT-bound friction, plus FromIter." >}}
+  {{< card link="runtime" title="8. Host & Runtime Traits (nitori_clock, nitori_runtime, nitori_sync)" subtitle="Runtime-independent host boundary before drivers — with subsections for Clocks, Tasks & Trackers, and Synchronization." >}}
+  {{< card link="drivers" title="9. Connection Drivers (nitori_driver)" subtitle="Single-owner typed state trees, part!/composition!, structural requests, settle, and OuterWake — with subsection for Driver Timers." >}}
+  {{< card link="crypto" title="10. Cryptography (nitori_crypto)" subtitle="Issuer/Supported<C, A> type-branded capability traits and protocol bounds — with subsection for Ring & AWS-LC Backends." >}}
+  {{< card link="errors" title="11. Error Handling (nitori_snafu)" subtitle="Conditional Debug/Display/Error bounds for generic protocol errors, source chains, and MSRV stratification." >}}
 {{< /cards >}}
 
 For the design trade-offs comparing standard futures, sans-IO state machines, coroutines, and resource-lending calls, see [An async operation's resource and its waits](/blog/async-operation-resource-and-waits/).
