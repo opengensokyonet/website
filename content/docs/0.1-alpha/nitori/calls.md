@@ -1,21 +1,20 @@
 ---
-title: "Calls & I/O (nitori_call, nitori_io)"
-linkTitle: Calls & I/O
+title: "Calls (nitori_call)"
+linkTitle: Calls
 weight: 10
 toc: true
 aliases:
+  - /docs/nitori/calls/
   - /docs/nitori/calls-and-io/
+  - /docs/0.1-alpha/nitori/calls-and-io/
 params:
   docsCrates:
     - nitori
-    - nitori_snafu
 ---
 
-`nitori_call` and `nitori_io` form the borrowing and I/O layer shared across the stack. Together they let one async parser or writer run unchanged over a stack byte slice, a mutex-guarded stream, a Tokio socket adapter, or a single-owner connection driver.
+`nitori_call` forms the resource-lending layer shared across the stack. Paired with [`nitori_io`](/docs/0.1-alpha/nitori/io/), it lets one async parser or writer run unchanged over a stack byte slice, a mutex-guarded stream, a Tokio socket adapter, or a single-owner connection driver.
 
-## Resource-lending calls (`nitori_call`)
-
-### Why separate progress from resource ownership?
+## Why separate progress from resource ownership?
 
 In standard async Rust, `Future::poll` receives only `Context<'_>`. A future must therefore retain whatever handle reaches its target resource across `.await` points:
 
@@ -25,7 +24,7 @@ In standard async Rust, `Future::poll` receives only `Context<'_>`. A future mus
 
 `nitori_call` offers an alternative: operations are written as `async fn` bodies annotated with `#[call]`, taking an access handle (`&mut A` where `A: ReceiverAccess<Family = F>` or `A: LentAccess<Family = F>`). The resource is described by a `ReceiverFamily` whose `ReceiverView<'view>` is lent for one poll and returned before the poll ends. Between polls, `Call<F, Op>` keeps only its own state machine and a branded slot—not a reference to the resource.
 
-### Execution semantics and trade-offs
+## Execution semantics and trade-offs
 
 - **On-demand view acquisition (`Drive`):** Lock-based executors poll the operation with no view first. Polls awaiting unrelated futures acquire nothing. When an access requests a view (`CallPoll::NeedsView`), the executor acquires the resource once and lends it to all nested accesses in that poll until the poll returns `Pending`, yields an item, or reaches an explicit release point.
 - **Locking caveats (important):**
@@ -40,7 +39,7 @@ In standard async Rust, `Future::poll` receives only `Context<'_>`. A future mus
 
 ---
 
-### Streaming frame parsing without reading ahead
+## Streaming frame parsing without reading ahead
 
 > **Example type: Runnable example** — from [`nitori/examples/data-frame-codec/src/current_codec.rs`](https://github.com/opengensokyonet/nitori/blob/main/examples/data-frame-codec/src/current_codec.rs) and [`src/current_codec/tests.rs`](https://github.com/opengensokyonet/nitori/blob/main/examples/data-frame-codec/src/current_codec/tests.rs).
 >
@@ -191,11 +190,11 @@ In the full test suite ([`current_codec/tests.rs`](https://github.com/opengensok
 
 ---
 
-### Compile-time borrowing and `Send` boundaries
+## Compile-time borrowing and `Send` boundaries
 
 The UI tests under [`nitori/examples/data-frame-codec/tests/ui/`](https://github.com/opengensokyonet/nitori/tree/main/examples/data-frame-codec/tests/ui) verify directly against `rustc` that lent views and projected wrapper state cannot escape a poll or alias.
 
-#### 1. Views and `ViewLoan` cannot escape a poll or closure
+### 1. Views and `ViewLoan` cannot escape a poll or closure
 
 > **Example type: Compile-fail example** — from [`view_loan_escape.rs`](https://github.com/opengensokyonet/nitori/blob/main/examples/data-frame-codec/tests/ui/view_loan_escape.rs) and [`view_loan_visit_escape.rs`](https://github.com/opengensokyonet/nitori/blob/main/examples/data-frame-codec/tests/ui/view_loan_visit_escape.rs).
 
@@ -220,7 +219,7 @@ fn escape<'s>(loan: &'s mut ViewLoan<'_, Direct<usize>>) -> &'s mut usize {
 }
 ```
 
-#### 2. Adapted accesses cannot outlive or alias wrapper state
+### 2. Adapted accesses cannot outlive or alias wrapper state
 
 Wrappers such as `ReadLimit` compose a parent access with local state using `ProvideAccess`, `ViewProjection`, and `project_access`. Returning a future that captures local state fails with `E0515`, and mutating the state while the wrapper borrows it fails with `E0506`.
 
@@ -285,7 +284,7 @@ async fn rejected_alias<A: ReceiverAccess<Family = Direct<()>>>(io: &mut A) -> u
 }
 ```
 
-#### 3. `Send` follows captured state, not the lent resource
+### 3. `Send` follows captured state, not the lent resource
 
 > **Example type: Compile-fail & Runnable comparison** — from [`non_send_capture.rs`](https://github.com/opengensokyonet/nitori/blob/main/examples/data-frame-codec/tests/ui/non_send_capture.rs) and [`non_send_resource.rs`](https://github.com/opengensokyonet/nitori/blob/main/examples/data-frame-codec/tests/ui/non_send_resource.rs).
 
@@ -343,78 +342,6 @@ fn main() {
 
 ---
 
-## Byte I/O vs. item I/O (`nitori_io`)
+## Next step
 
-`nitori_io` separates continuous byte streams from discrete message/datagram channels because their progress, EOF, and cancellation contracts differ fundamentally:
-
-| Property | Byte I/O (`Read`, `ReadChunk`, `Write<O>`, `WriteLent<O>`, `Flush`, `Skip`, `AtEnd`, `ExactLen`) | Item I/O (`ReceiveItem`, `SendItem<Item, O>`) |
-| --- | --- | --- |
-| **Unit of progress** | Variable-length byte segments (`ReadSegment`, `ChunkSegment`, `WriteSegment`); segments stop where byte metadata changes. | One whole owned item per poll (`Value<Item, Metadata>`). |
-| **EOF / closure** | `Ok(None)` on a non-empty destination means EOF (on an empty destination it means zero progress, not EOF). `AtEnd` queries EOF without consuming bytes. | `Ok(None)` on `ReceiveItem` means the source ended normally (may have discarded earlier items if a queue was cleared). `AtEnd` is not required. |
-| **Backpressure & partial progress** | `Write` may accept a prefix of `input`; `WriteLent` lends sink storage directly into a synchronous closure. `Flush` hands accepted bytes to lower layers (does not imply remote delivery). | `SendItem` accepts an item whole from `&mut Option<Value<Item, &O>>` or leaves it in the slot on `Pending`, `Err`, or `Ok(None)` (e.g. a bounded budget at capacity). |
-| **Cancellation** | A single `Pending` or `Err` poll consumes no bytes, but multi-poll operations (such as `read_exact`) may have already consumed a prefix before failing or being dropped. `Whole<T>` / `PoisonState` does **not** roll back consumed bytes; instead it tracks whether an operation crossed a value boundary, leaving the resource in `PoisonError::Midway` (on drop) or `PoisonError::Interrupted` (on error) so later parsers cannot silently read mid-value garbage (`BoundedPayload::finish()` can still skip remaining declared payload bytes to resynchronize at the next boundary). | Dropping a waiting `ReceiveItem` or `SendItem` operation loses no item; multi-receiver sources wake all waiters when an item arrives or the channel closes. |
-
----
-
-### Bounding a child parser with `ReadLimit`
-
-> **Example type: Runnable example** — from [`nitori/crates/nitori_io/examples/limited_read/main.rs`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_io/examples/limited_read/main.rs).
->
-> **Dependencies:** `nitori_call = "0.1.0-alpha.2"`, `nitori_io = "0.1.0-alpha.2"`, `snafu = { package = "nitori_snafu", version = "0.1.0-alpha.2", default-features = false, features = ["rust_1_81"] }`.
-
-`ReadLimit` wraps a parent access with an upper byte budget so a child operation cannot read past the declared quota:
-
-```rust
-#![feature(impl_trait_in_assoc_type)]
-
-use nitori_call::{ReceiverAccess, call};
-use nitori_io::{adapters::ReadLimit, calls::ReadArrayError, prelude::*};
-use snafu::{ResultExt, Snafu};
-
-// Reusable with both unrestricted and length-limited receivers.
-#[call(sync)]
-async fn read_word<F: Read<Metadata: nitori_io::Combine>, A: ReceiverAccess<Family = F>>(
-    io: &mut A,
-) -> Result<[u8; 2], ReadArrayError<F::Error>> {
-    io.read_array::<2>().await.map(|read| read.value)
-}
-
-#[derive(Debug, Snafu)]
-enum ReadRecordError<E> {
-    #[snafu(display("could not read the record length"))]
-    Length { source: ReadArrayError<E> },
-    #[snafu(display("could not read the record word"))]
-    Word { source: ReadArrayError<E> },
-}
-
-#[call(sync)]
-async fn read_record<F: Read<Metadata: nitori_io::Combine>, A: ReceiverAccess<Family = F>>(
-    io: &mut A,
-) -> Result<[u8; 2], ReadRecordError<F::Error>> {
-    let [length] = io.read_array::<1>().await.context(LengthSnafu)?.value;
-    ReadLimit::new(&mut *io, usize::from(length))
-        .read_word()
-        .await
-        .context(WordSnafu)
-}
-
-fn main() {
-    // Without ReadLimit, a two-byte parser reads across into the next record's length.
-    let mut payload = b"A\x02BC".as_slice();
-    assert_eq!(payload.sync_read_word_unpin().unwrap(), *b"A\x02");
-
-    // Record 1 declares length 1; ReadLimit stops read_word after 1 byte,
-    // keeping record 2 (`\x02BC`) readable.
-    let mut input = b"\x01A\x02BC".as_slice();
-    let Err(ReadRecordError::Word { source }) = input.sync_read_record_unpin() else {
-        panic!("expected the word to be cut short");
-    };
-    assert_eq!(source.completed(), 1);
-    assert_eq!(input, b"\x02BC");
-    assert_eq!(input.sync_read_record_unpin().unwrap(), *b"BC");
-}
-```
-
-{{< callout type="info" >}}
-**Scope of `ReadLimit`:** `ReadLimit` enforces an **upper bound equal to the declared quota**. It does not verify that the declared length matches the actual record, nor does it discard leftover bytes if a child parser returns early (for instance if a record declares length `5` and `read_word` consumes only `2` bytes, `3` unread payload bytes remain in `input`). To reject trailing bytes or skip unread bytes cleanly back to the next frame boundary, use [`BoundedPayload::decode_to_end` and `BoundedPayload::finish`](/docs/0.1-alpha/nitori/codecs-and-tlv/#4-bounded-payloads-boundedpayload) in `nitori_codec`.
-{{< /callout >}}
+To see the full set of byte and item I/O capabilities, built-in operations, adapters, and Tokio/futures/std bridges built on `nitori_call`, continue to [Streaming I/O (`nitori_io`)](/docs/0.1-alpha/nitori/io/).

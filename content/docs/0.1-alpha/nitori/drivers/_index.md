@@ -1,10 +1,14 @@
 ---
-title: "Drivers & Timers (nitori_driver, nitori_driver_timer)"
-linkTitle: Drivers & Timers
-weight: 30
+title: "Connection Drivers (nitori_driver)"
+linkTitle: Connection Drivers
+weight: 70
 toc: true
+sidebar:
+  open: true
 aliases:
+  - /docs/nitori/drivers/
   - /docs/nitori/drivers-and-timers/
+  - /docs/0.1-alpha/nitori/drivers-and-timers/
 params:
   docsCrates:
     - nitori
@@ -12,7 +16,13 @@ params:
 
 Multiplexed connections—QUIC, HTTP/2, HTTP/3, WebTransport, and MOQT—maintain a dynamic hierarchy of state (connection root, handshake/established phases, paths, streams, timers, and negotiated extensions) accessed by multiple concurrent async loops.
 
-`nitori_driver` (`#![forbid(unsafe_code)]`, `#![no_std]` with `alloc`) coordinates that state tree under a single owner built on `nitori_call`'s `LentCall`. Protocol extensions live in separate crates, declare their state, calls, and reactions with `part!`, and assemble statically with `composition!`—eliminating virtual tables and implicit per-component locks inside the connection tree, while an outer host can still wrap `Driver<Q>` in a single-threaded `RefCell` or a `Mutex` paired with `OuterWake` when external handles share access.
+`nitori_driver` (`#![forbid(unsafe_code)]`, `#![no_std]` with `alloc`) coordinates that state tree under a single owner built on [`nitori_call`](/docs/0.1-alpha/nitori/calls/)'s `LentCall`, parameterized by a [`MonotonicClock`](/docs/0.1-alpha/nitori/runtime/clocks/). Protocol extensions live in separate crates, declare their state, calls, and reactions with `part!`, and assemble statically with `composition!` on top of [`nitori_hetero`](/docs/0.1-alpha/nitori/primitives/)—eliminating virtual tables and implicit per-component locks inside the connection tree, while an outer host can still wrap `Driver<Q>` in a single-threaded `RefCell` or a `Mutex` (via [`nitori_sync`](/docs/0.1-alpha/nitori/runtime/sync/)) paired with `OuterWake` when external handles share access.
+
+{{< cards >}}
+  {{< card link="timers" title="Driver Timers (nitori_driver_timer)" subtitle="Attaching TimerTable and the root FireTimers call as an ordinary Part<Q>, TimerCallPriority, and a runnable ManualClock walkthrough." >}}
+{{< /cards >}}
+
+---
 
 ## How one driver step executes
 
@@ -22,8 +32,10 @@ Multiplexed connections—QUIC, HTTP/2, HTTP/3, WebTransport, and MOQT—maintai
 
 Step sequence:
 1. External host creates an `OuterWake` slot **before** borrowing or locking `Driver<Q>`, then calls `driver.with_deferred_wake(&mut slot).poll(waker)` / `.operate(...)` / `.lend(...)`.
-2. Inside `Driver<Q>`, each ready item (bounded by `PollBudget`) pops the highest-priority woken `Call` or `Component`, samples the clock once, lends a compile-time-checked disjoint `View`, and on loan exit runs `Core::after_lend()` to drain deduplicated deferred reactions, queued `NodeRequest`s in submission order, queued `ComponentWake`s, and `Settle` completions.
+2. Inside `Driver<Q>`, each ready item (bounded by `PollBudget`) pops the highest-priority woken `Call` or `Component`, samples the [`MonotonicClock`](/docs/0.1-alpha/nitori/runtime/clocks/) once, lends a compile-time-checked disjoint `View`, and on loan exit runs `Core::after_lend()` to drain deduplicated deferred reactions, queued `NodeRequest`s in submission order, queued `ComponentWake`s, and `Settle` completions.
 3. After releasing the lock/borrow on `Driver<Q>`, the host calls `slot.notify()` to dispatch outer wakes and drops any `EndedNodes<Q>` returned by `driver.take_ended()`.
+
+---
 
 ## Core abstractions
 
@@ -31,7 +43,7 @@ Step sequence:
 
 Protocol code defines tree structure via `NodeKind` types specifying:
 
-- `Children`: a heterogeneous list (`nitori_hetero::List!`) of child stores—`SlotVec<Key, ChildKind>` for keyed collections (streams, paths) and `AtMostOne<ChildKind>` for optional singletons (handshake phase, recovery layer).
+- `Children`: a heterogeneous list ([`nitori_hetero::List!`](/docs/0.1-alpha/nitori/primitives/)) of child stores—`SlotVec<Key, ChildKind>` for keyed collections (streams, paths) and `AtMostOne<ChildKind>` for optional singletons (handshake phase, recovery layer).
 - `Start`: initialization data passed when adding a node.
 - `Request` and `Handler`: structural request enum and its `HandleRequest` handler (defaulting to `!` and `NoRequests`).
 
@@ -59,6 +71,8 @@ If two needs in one loan could alias an exclusive borrow, `composition!` rejects
 ### 3. Static multi-crate composition (`part!` and `composition!`)
 
 Extension crates define independent `part!` blocks contributing `components`, `calls`, `reactions`, and shared capability handlers, and re-export declarations via `#[nitori_driver::reexport_declarations(...)]`. At the connection assembly site, `composition!` checks every borrow plan and compiles all active parts into one concrete `Composition` type.
+
+All heterogeneous part lists, argument lists (`ArgsOf<L>`), child store lists, and lent view tuples (`list_pat![...]`) are backed by `nitori_hetero`'s 7-element segmented lists and sums—see [Core Primitives (`nitori_hetero`)](/docs/0.1-alpha/nitori/primitives/) for the underlying layout and `Sculpt` / `PartsError` mechanics.
 
 ### 4. Structural requests, reactions, and `settle` semantics
 
@@ -235,236 +249,6 @@ composition! {
 
 ---
 
-## Component timers (`nitori_driver_timer`)
-
-`nitori_driver` itself has no built-in timer subsystem. Instead, `nitori_driver_timer` ships an ordinary part (`nitori_driver_timer::Part<Q>`) that attaches a `TimerTable<Clock, Priority>` component and a root timer call (`FireTimers`) to your composition:
-
-- **One deadline per waker (`set`):** Calling `table.set(at, &waker, priority)` registers a one-shot wake for that `ComponentWaker`. Calling `set` again for the same waker **replaces** its previous deadline (a component tracking multiple timers registers whichever is earliest).
-- **Cancellation (`clear`):** Calling `table.clear(&waker)` cancels a pending entry; components that set timers should clear their entry in `Component::end`.
-- **Priority & earlier-deadline wakeup (`TimerCallPriority`):** Your priority type implements `TimerCallPriority` (`const TIMER_CALL: Self`). When `set` moves the earliest deadline earlier, `TimerTable` wakes the root timer call at `TIMER_CALL` so it resets its sleep on the composition's `MonotonicClock`.
-
-> **Example type: Runnable example** — adapted from [`nitori/crates/nitori_driver_timer/tests/timer.rs:45–110`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_driver_timer/tests/timer.rs) and [`tests/common/mod.rs`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_driver_timer/tests/common/mod.rs).
->
-> **Dependencies:** `nitori_clock = "0.1.0-alpha.2"`, `nitori_driver = "0.1.0-alpha.2"`, `nitori_driver_timer = "0.1.0-alpha.2"` (direct dependencies required for `part!` / `composition!`). Run with `cargo run` on `nightly-2026-12-22`; exits with status `0` after asserting that (1) a 30 s deadline does not fire early, (2) resetting the same waker to 5 s re-arms the clock, (3) advancing the clock to 5 s wakes `Idle`, and (4) clearing a subsequent 20 s deadline prevents firing at 25 s.
-
-```rust
-#![feature(impl_trait_in_assoc_type)]
-
-use std::{
-    future::Future,
-    pin::Pin,
-    sync::{
-        Arc, Mutex,
-        atomic::{AtomicUsize, Ordering},
-    },
-    task::{Context, Poll, Waker},
-    time::Duration,
-};
-use nitori_driver::{
-    component::{ArgsOf, Build, Component, Part, PartList},
-    composition,
-    driver::{Driver, ViewField},
-    export_needs,
-    id::Numbered,
-    need::{Pos, Ref, View},
-    nitori_hetero::{List, list, list::List0, list_pat},
-    part,
-    structure::{KeyAddress, NodeKind},
-};
-use nitori_driver_timer::{TimerCallPriority, TimerTable};
-
-// Deterministic teaching clock only: each `Pending` poll appends to `waiting`
-// without deduplicating or removing cancelled sleeps. Production clocks (such as
-// `nitori_clock_tokio::TokioClock`) must handle re-registration and drop cleanup.
-#[derive(Clone, Default)]
-struct ManualClock(Arc<Mutex<ClockState>>);
-
-#[derive(Default)]
-struct ClockState {
-    now: Duration,
-    scheduled: Vec<Duration>,
-    waiting: Vec<(Duration, Waker)>,
-}
-
-impl ManualClock {
-    fn advance(&self, to: Duration) {
-        let due: Vec<Waker> = {
-            let mut state = self.0.lock().unwrap();
-            state.now = to;
-            let (due, rest): (Vec<_>, Vec<_>) =
-                std::mem::take(&mut state.waiting).into_iter().partition(|(at, _)| *at <= to);
-            state.waiting = rest;
-            due.into_iter().map(|(_, waker)| waker).collect()
-        };
-        for waker in due {
-            waker.wake();
-        }
-    }
-
-    fn take_scheduled(&self) -> Vec<Duration> {
-        std::mem::take(&mut self.0.lock().unwrap().scheduled)
-    }
-}
-
-struct ManualSleep {
-    clock: ManualClock,
-    at: Duration,
-}
-
-impl Future for ManualSleep {
-    type Output = ();
-    fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<()> {
-        let mut state = self.clock.0.lock().unwrap();
-        if state.now >= self.at {
-            return Poll::Ready(());
-        }
-        state.waiting.push((self.at, cx.waker().clone()));
-        Poll::Pending
-    }
-}
-
-impl nitori_clock::MonotonicClock for ManualClock {
-    type Instant = Duration;
-    type Sleep = ManualSleep;
-    fn now(&self) -> Duration {
-        self.0.lock().unwrap().now
-    }
-    fn checked_add(&self, at: Duration, by: Duration) -> Option<Duration> {
-        at.checked_add(by)
-    }
-    fn sleep_until(&self, at: Duration) -> ManualSleep {
-        self.0.lock().unwrap().scheduled.push(at);
-        ManualSleep {
-            clock: self.clone(),
-            at,
-        }
-    }
-    fn timer_granularity(&self) -> Duration {
-        Duration::ZERO
-    }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-struct Level(u8);
-impl TimerCallPriority for Level {
-    const TIMER_CALL: Self = Level(2);
-}
-
-#[derive(Numbered)]
-struct Conn;
-impl NodeKind for Conn {
-    type Children = List0;
-}
-
-#[derive(Numbered)]
-struct Idle(Arc<AtomicUsize>);
-#[export_needs]
-impl<L: PartList<L>> Build<Base, L, Conn> for Idle {
-    fn build<P: Pos>(
-        _: &mut (),
-        own: &Arc<AtomicUsize>,
-        _: &ArgsOf<L>,
-        _: View<'_, List0, P>,
-    ) -> Self {
-        Idle(Arc::clone(own))
-    }
-}
-#[export_needs]
-impl<L: PartList<L>> Component<Base, L, Conn> for Idle {
-    type Needs = List![Ref<Self>];
-    fn wake<P: Pos>(view: View<'_, Self::Needs, P>) {
-        let list_pat![me] = view;
-        me.0.fetch_add(1, Ordering::Relaxed);
-    }
-}
-
-#[derive(Numbered)]
-struct Base;
-part! {
-    impl<L> Part<L> for Base {
-        type Args = Arc<AtomicUsize>;
-        components [Conn: [Idle]];
-    }
-}
-
-type Table = TimerTable<ManualClock, Level>;
-
-struct Q;
-composition! {
-    impl for Q: Conn, ManualClock, Level;
-    parts [Base, nitori_driver_timer::Part<Q>];
-    views { ConnView for Conn; }
-}
-
-fn poll_once(driver: &mut Driver<Q>) {
-    let _ = Pin::new(driver).poll(&mut Context::from_waker(Waker::noop()));
-}
-
-fn main() {
-    let clock = ManualClock::default();
-    let wakes = Arc::new(AtomicUsize::new(0));
-    let mut driver = Driver::<Q>::new(clock.clone(), (), list![wakes.clone(), ()], Level(0));
-
-    // 1. Register a 30s deadline; polling before it expires does not wake `Idle`.
-    driver
-        .operate(&KeyAddress::here(), |mut view| {
-            let at = view.clock.checked_add(view.clock.now(), Duration::from_secs(30)).unwrap();
-            let waker = ViewField::<Idle>::waker(&view);
-            ViewField::<Table>::field_mut(&mut view).set(at, &waker, Level(1));
-        })
-        .unwrap()
-        .unwrap();
-    poll_once(&mut driver);
-    assert_eq!(clock.take_scheduled(), [Duration::from_secs(30)]);
-    assert_eq!(wakes.load(Ordering::Relaxed), 0);
-
-    clock.advance(Duration::from_secs(4));
-    poll_once(&mut driver);
-    assert_eq!(wakes.load(Ordering::Relaxed), 0);
-
-    // 2. Replacing the same waker with an earlier 5s deadline re-arms the clock sleep.
-    driver
-        .operate(&KeyAddress::here(), |mut view| {
-            let waker = ViewField::<Idle>::waker(&view);
-            ViewField::<Table>::field_mut(&mut view).set(Duration::from_secs(5), &waker, Level(1));
-        })
-        .unwrap()
-        .unwrap();
-    poll_once(&mut driver);
-    assert_eq!(clock.take_scheduled(), [Duration::from_secs(5)]);
-    assert_eq!(wakes.load(Ordering::Relaxed), 0);
-
-    // 3. Advancing the clock to 5s wakes the timer call, which wakes `Idle`.
-    clock.advance(Duration::from_secs(5));
-    poll_once(&mut driver);
-    assert_eq!(wakes.load(Ordering::Relaxed), 1);
-
-    // 4. Clearing a pending 20s deadline suppresses any wake when time passes 20s.
-    driver
-        .operate(&KeyAddress::here(), |mut view| {
-            let waker = ViewField::<Idle>::waker(&view);
-            ViewField::<Table>::field_mut(&mut view).set(Duration::from_secs(20), &waker, Level(1));
-        })
-        .unwrap()
-        .unwrap();
-    poll_once(&mut driver);
-    assert_eq!(clock.take_scheduled(), [Duration::from_secs(20)]);
-
-    driver
-        .operate(&KeyAddress::here(), |mut view| {
-            let waker = ViewField::<Idle>::waker(&view);
-            ViewField::<Table>::field_mut(&mut view).clear(&waker);
-        })
-        .unwrap()
-        .unwrap();
-    clock.advance(Duration::from_secs(25));
-    poll_once(&mut driver);
-    assert_eq!(wakes.load(Ordering::Relaxed), 1);
-}
-```
-
----
-
 ## How `nitori_driver` powers the protocol stack
 
 | Repository | Driver structure and part composition |
@@ -475,3 +259,9 @@ fn main() {
 | **`hatate`** (HTTP/3 & WebTransport) | Typed `Connection<T>` tree with `SlotVec` children for `PeerUnidirectional<T>` and `RequestStream<T>` prioritized by `WakePriority` (`Critical` control/QPACK vs. `Ordinary` requests); `datagram`, `extended_connect`, and `web_transport` (which runs its own session tree) attach as separate parts. |
 | **`mystia`** (MOQT `draft-23`) | Priority-scheduled `Driver` (`Control > Request > Timer > Data`) with `nitori_driver_timer::TimerTable` and `OuterWake`. |
 | **`kasen`**, **`iku`**, **`kyouko`** | Stream-level `nitori_call` + `nitori_io` / `nitori_codec` operations without requiring a multi-node driver tree. |
+
+---
+
+## Subsection
+
+- [Driver Timers (`nitori_driver_timer`)](/docs/0.1-alpha/nitori/drivers/timers/) — Attaching `TimerTable`, `FireTimers`, and `TimerCallPriority` to a driver composition on top of `MonotonicClock`.

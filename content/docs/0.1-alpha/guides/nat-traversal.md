@@ -20,7 +20,7 @@ In this guide you will integrate `yukari` onto a `sakuya` Multipath QUIC connect
 1. Compose `yukari_connection::Part` onto a `sakuya` Multipath QUIC connection with path-limit enforcement.
 2. Run external address discovery over a separate QUIC Address Discovery (QAD) connection, feed observations into `SharedAddressTable`, and handle `Option<ObservationVersion>` table-closure states cleanly.
 3. Drive the client and entity (server) hole-punching tasks concurrently alongside the Multipath QUIC connection.
-4. Verify the full nine-step lifecycle—including direct-path consent timeout and continued application traffic over the retained forwarded path (`PathId::ZERO`).
+4. Verify the concurrent traversal and recovery loops—including continuous candidate updates, retry backoff and quota cooldowns, direct-path keepalive and consent timeout, and continued application traffic over the retained forwarded path (`PathId::ZERO`).
 
 ## Requirements
 
@@ -44,23 +44,19 @@ NAT traversal in `yukari` is a negotiated Multipath QUIC extension, not a transp
 
 ## Connection model
 
-A Yukari-enabled Multipath QUIC connection follows a nine-step lifecycle from initial relayed establishment through direct hole punching and direct-path failure recovery:
+A Yukari-enabled Multipath QUIC connection is **not** a one-shot linear sequence. Instead, it keeps the initial forwarded path (`PathId::ZERO`) alive as an always-retained baseline while three concurrent, repeating state-machine loops run alongside the connection:
 
-```mermaid
-flowchart TD
-    S1["1. Establish Multipath QUIC over initial forwarded path (PathId::ZERO)"]
-    S2["2. Observe external address mappings over a separate QAD connection"]
-    S3["3. Update SharedAddressTable with per-local observations"]
-    S4["4. Entity publishes candidate addresses inside the QUIC connection"]
-    S5["5. Client selects a candidate and sends PAIR_PATH request"]
-    S6["6. Both peers probe and validate direct path (PathId::new(1))"]
-    S7["7. Direct path carries application streams and datagrams"]
-    S8["8. Direct path fails (uplink drop or NAT timeout -> 30s consent abandonment)"]
-    S9["9. Application traffic continues over retained forwarded path (PathId::ZERO)"]
+![Concurrent NAT traversal lifecycle in yukari showing the always-retained PathId::ZERO baseline alongside three repeating loops for QAD discovery and candidate publication, client selection and retry backoff, and active direct-path keepalive with fallback and re-punching](/diagrams/nat-traversal-lifecycle.svg)
 
-    S1 --> S2 --> S3 --> S4 --> S5 --> S6 --> S7 --> S8 --> S9
-```
-
+- **Retained baseline (`PathId::ZERO`)**: The Multipath QUIC handshake completes over the initial forwarded path, negotiating Multipath QUIC and Yukari (`NegotiationState::Enabled`). `PathId::ZERO` stays open for the lifetime of the connection to carry control frames and serve as the standby fallback path whenever no direct path is active.
+- **Loop 1 — Continuous QAD observation & candidate publication/withdrawal**: Over a separate QAD QUIC connection (`OBSERVED_ADDRESS`), `QadAddressSource` and `drive_external_address_source` continuously stream `ExternalAddressChange::Observed` and `Lost` updates into `SharedAddressTable`, advancing per-local `ObservationVersion`, `published_version`, and `network_epoch`. On the entity side, `drive_entity_publisher` watches those updates (and probe-quota shortfalls) and continuously syncs `PublishTable`, emitting `CANDIDATE_ADDRESS` for new or higher-generation candidates and `WITHDRAW_CANDIDATE_ADDRESS` when mappings disappear or punch quota runs short.
+- **Loop 2 — Candidate selection, `PAIR_PATH` probing & retry backoff/cooldown**: `drive_client_beside` (`ClientOrchestrator`) re-runs selection whenever connection events, observations, local addresses, `network_epoch`, or `next_deadline` wake it. Candidates are ordered `Open` > `Punch` > `Relay` and gated by `AddressFilterPolicy`, `withdrawn_blocked` generations, connection `ProbeTokenBucket` reserves, and per-target `TargetWaits`. Eligible pairs emit `StartPair` → `PAIR_PATH` (`PathId::new(k)`) while `drive_entity_probes` responds concurrently on the entity. Non-validating attempts loop back through bounded wait states instead of terminating:
+  - **Start or probe failure** (`ValidationFailed`, link/claim failure, or abandoned path): escalates per-candidate exponential backoff (`2s` doubling up to `60s` by default) and rotates to the next local address.
+  - **Quota refusal** (`QuotaExhaustedError`): waits for bucket refill (`Connection` / `TargetTableFull`) or arms per-target cooldown in `TargetWaits` (`UnvalidatedTarget`).
+  - **RFC 10069 §2.2 connection refusals**: `MigrationRequired` backs off that `(entity, local)` pair while other local ends remain selectable; `HandshakeAddressForbidden` permanently excludes the handshake address for the connection.
+  - **Withdrawn candidate (`CANDIDATE_ADDRESS_WITHDRAWN`)**: blocks retries for that candidate generation without adding backoff until the entity publishes a higher generation.
+  - **Local network change (`notify_network_change`)**: pauses new selection for the `200ms` debounce window, then clears retry backoffs, pair refusals, and `TargetWaits`, and refills the probe token bucket.
+- **Loop 3 — Active direct-path keepalive, abandonment fallback & re-punching**: When `PathId::new(k)` validates (`on_path_validated`), candidate backoff and `TargetWaits` clear and the direct path carries application streams and datagrams while `PathId::ZERO` remains backup. Each newly acknowledging packet (`on_new_ack`) resets the keepalive (`10s`) and consent (`30s`) timers; `10s` without a new ACK triggers `PingPath`. If `30s` elapse without a new ACK—or the direct uplink drops or NAT mapping expires—the path is abandoned (`PATH_UNSTABLE_OR_POOR`), application traffic continues seamlessly over `PathId::ZERO`, and the orchestrator records backoff and re-enters Loop 2 to establish a replacement direct path (`PathId::new(k+1)`) once cooldown, a new candidate generation, or a network change permits.
 - **Two QUIC connections per host**: Each peer maintains (a) a discovery connection to a QAD server (`OBSERVED_ADDRESS`) that feeds `QadAddressSource`, and (b) the end-to-end Multipath QUIC connection between client and entity starting over the forwarder. Both connections share the same local socket binding so the NAT mapping observed by QAD reflects the socket used for hole punching.
 - **No hidden background loops**: `QadAddressSource`, `drive_external_address_source`, `keep_alive`, `drive_client_beside`, `drive_entity_publisher`, and `drive_entity_probes` are ordinary futures. They must be polled concurrently with the QUIC connection drivers (for example via `tokio::select!`).
 
@@ -326,7 +322,8 @@ assert!(lab.net.fates()[fallback_mark..].iter().any(|f| {
   - [`yukari/crates/yukari_udp_network/src/field.rs`](https://github.com/opengensokyonet/yukari/blob/main/crates/yukari_udp_network/src/field.rs) & [`field/shutdown.rs`](https://github.com/opengensokyonet/yukari/blob/main/crates/yukari_udp_network/src/field/shutdown.rs) — real UDP discovery, `select!` orchestration, and connection-set teardown
   - [`yukari/crates/yukari_connection/src/part.rs`](https://github.com/opengensokyonet/yukari/blob/main/crates/yukari_connection/src/part.rs) & [`negotiation.rs`](https://github.com/opengensokyonet/yukari/blob/main/crates/yukari_connection/src/negotiation.rs) — `YukariArgs::client` / `entity` and role-enforced parameter negotiation
   - [`yukari/crates/yukari_address/src/external_lookup.rs`](https://github.com/opengensokyonet/yukari/blob/main/crates/yukari_address/src/external_lookup.rs) & [`shared.rs`](https://github.com/opengensokyonet/yukari/blob/main/crates/yukari_address/src/shared.rs) — `ExternalAddressLookup`, `Option<ObservationVersion>`, and `SharedAddressTable` closure rules
-  - [`yukari/crates/yukari_memory_network/tests/hole_punching/lifecycle.rs`](https://github.com/opengensokyonet/yukari/blob/main/crates/yukari_memory_network/tests/hole_punching/lifecycle.rs) — direct-path consent timeout and forwarder fallback test
+  - [`yukari/crates/yukari_hole_punching/src/orchestrator.rs`](https://github.com/opengensokyonet/yukari/blob/main/crates/yukari_hole_punching/src/orchestrator.rs) & [`external_driver/client.rs`](https://github.com/opengensokyonet/yukari/blob/main/crates/yukari_hole_punching/src/external_driver/client.rs) — `ClientOrchestrator` selection, exponential backoff, refusals, `TargetWaits`, keepalive/consent loop, and external driver
+  - [`yukari/crates/yukari_memory_network/tests/hole_punching/lifecycle.rs`](https://github.com/opengensokyonet/yukari/blob/main/crates/yukari_memory_network/tests/hole_punching/lifecycle.rs) — candidate withdrawal retention, direct-path consent timeout fallback, and network-change debounce tests
   - [`yukari/crates/yukari_memory_network/tests/hole_punching/nat_matrix/short_timeout.rs`](https://github.com/opengensokyonet/yukari/blob/main/crates/yukari_memory_network/tests/hole_punching/nat_matrix/short_timeout.rs) — short NAT timeout fallback vs. active traffic retention
   - [`yukari/crates/yukari_memory_network/tests/hole_punching/endpoint.rs`](https://github.com/opengensokyonet/yukari/blob/main/crates/yukari_memory_network/tests/hole_punching/endpoint.rs) — Multipath + Yukari static composition
   - [`yukari/crates/yukari_wire/src/transport_parameter.rs`](https://github.com/opengensokyonet/yukari/blob/main/crates/yukari_wire/src/transport_parameter.rs) — `MaxCandidateAddresses` wire validation

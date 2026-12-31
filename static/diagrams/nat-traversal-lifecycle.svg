@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 870 596" width="870" height="596" role="img" aria-labelledby="nat-lifecycle-title nat-lifecycle-desc" font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <title id="nat-lifecycle-title">Concurrent NAT traversal lifecycle in yukari over Multipath QUIC</title>
+  <desc id="nat-lifecycle-desc">Shows the always-retained forwarded Multipath QUIC baseline path (PathId::ZERO) alongside three repeating concurrent loops: Loop 1 for continuous QAD address observation into SharedAddressTable and entity CANDIDATE_ADDRESS or WITHDRAW_CANDIDATE_ADDRESS publication; Loop 2 for client candidate selection, PAIR_PATH dual-side probing, and exponential retry backoff, refusal, and per-target cooldown loops; and Loop 3 for active direct-path keepalive, 30-second consent abandonment, seamless fallback onto PathId::ZERO, and re-entering Loop 2 to establish a replacement direct path.</desc>
+  <defs>
+    <marker id="arrow-slate" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#b45309"/>
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+    </marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+    </marker>
+  </defs>
+
+  <!-- Outer container -->
+  <rect x="1" y="1" width="868" height="594" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+
+  <!-- Baseline: Retained forwarded path -->
+  <rect x="16" y="14" width="806" height="56" rx="9" fill="#f1f5f9" stroke="#64748b" stroke-width="1.3"/>
+  <text x="30" y="35" font-size="12.5" font-weight="700" fill="#0f172a">Baseline: Multipath QUIC over Forwarded Path (PathId::ZERO) — Always Retained</text>
+  <text x="30" y="54" font-size="10.5" fill="#334155">Completes Multipath + Yukari negotiation; carries control frames and fallback application traffic whenever no direct path is active.</text>
+
+  <!-- Loop 1: Continuous QAD observation & candidate publication/withdrawal -->
+  <rect x="16" y="84" width="806" height="122" rx="10" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.3"/>
+  <text x="30" y="103" font-size="11.5" font-weight="700" fill="#1e40af">Loop 1 — Continuous QAD Observation &amp; Candidate Publication / Withdrawal</text>
+
+  <rect x="30" y="114" width="224" height="58" rx="7" fill="#ffffff" stroke="#60a5fa" stroke-width="1.2"/>
+  <text x="42" y="132" font-size="11" font-weight="600" fill="#0f172a">QAD Connection (Separate QUIC)</text>
+  <text x="42" y="148" font-size="10" fill="#334155">QadAddressSource + keep_alive</text>
+  <text x="42" y="162" font-size="10" fill="#334155">emits Observed / Lost changes</text>
+
+  <path d="M 254 143 L 284 143" fill="none" stroke="#2563eb" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+
+  <rect x="286" y="114" width="234" height="58" rx="7" fill="#ffffff" stroke="#60a5fa" stroke-width="1.2"/>
+  <text x="298" y="132" font-size="11" font-weight="600" fill="#0f172a">SharedAddressTable</text>
+  <text x="298" y="148" font-size="10" fill="#334155">Updates ObservationVersion &amp;</text>
+  <text x="298" y="162" font-size="10" fill="#334155">published_version / network_epoch</text>
+
+  <path d="M 520 143 L 550 143" fill="none" stroke="#2563eb" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+
+  <rect x="552" y="114" width="256" height="58" rx="7" fill="#ffffff" stroke="#60a5fa" stroke-width="1.2"/>
+  <text x="564" y="132" font-size="11" font-weight="600" fill="#0f172a">Entity Publisher (drive_entity_publisher)</text>
+  <text x="564" y="148" font-size="10" fill="#334155">CANDIDATE_ADDRESS (new / gen+1)</text>
+  <text x="564" y="162" font-size="10" fill="#334155">WITHDRAW_CANDIDATE_ADDRESS</text>
+
+  <path d="M 680 172 L 680 191 L 142 191 L 142 174" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arrow-blue)"/>
+  <rect x="278" y="182" width="264" height="17" rx="4" fill="#eff6ff"/>
+  <text x="410" y="194" text-anchor="middle" font-size="9.5" font-weight="600" fill="#1d4ed8">Continuous loop: NAT rebinding / expiry / quota</text>
+
+  <!-- Feeds from Loop 1 into Loop 2 -->
+  <path d="M 332 206 L 332 232" fill="none" stroke="#2563eb" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+  <text x="324" y="223" text-anchor="end" font-size="9.5" font-weight="600" fill="#1d4ed8">external obs &amp; network_epoch</text>
+
+  <path d="M 640 206 L 640 219 L 416 219 L 416 232" fill="none" stroke="#2563eb" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+  <text x="648" y="223" text-anchor="start" font-size="9.5" font-weight="600" fill="#1d4ed8">CANDIDATE / WITHDRAW frames</text>
+
+  <!-- Loop 2: Client selection, PAIR_PATH probing & retry backoff/cooldown -->
+  <rect x="16" y="234" width="436" height="346" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="1.3"/>
+  <text x="30" y="253" font-size="11.5" font-weight="700" fill="#92400e">Loop 2 — Candidate Selection, Probing &amp; Retry Backoff</text>
+
+  <rect x="54" y="264" width="386" height="78" rx="7" fill="#ffffff" stroke="#f59e0b" stroke-width="1.2"/>
+  <text x="66" y="282" font-size="11" font-weight="600" fill="#0f172a">Candidate Selection (ClientOrchestrator::poll_actions)</text>
+  <text x="66" y="298" font-size="10" fill="#334155">Orders Open &gt; Punch &gt; Relay; checks address_filter,</text>
+  <text x="66" y="313" font-size="10" fill="#334155">withdrawn_blocked, ProbeTokenBucket &amp; TargetWaits.</text>
+  <text x="66" y="329" font-size="9.5" font-weight="600" fill="#92400e">Network change (200ms debounce): clears waits &amp; refills quota</text>
+
+  <path d="M 247 342 L 247 364" fill="none" stroke="#b45309" stroke-width="1.5" marker-end="url(#arrow-amber)"/>
+  <text x="255" y="357" font-size="9.5" font-weight="600" fill="#92400e">StartPair</text>
+
+  <rect x="54" y="366" width="386" height="64" rx="7" fill="#ffffff" stroke="#f59e0b" stroke-width="1.2"/>
+  <text x="66" y="384" font-size="11" font-weight="600" fill="#0f172a">PAIR_PATH &amp; Dual-Side Probing (PathId::new(k))</text>
+  <text x="66" y="400" font-size="10" fill="#334155">Client begin_pair_and_track + Entity drive_entity_probes</text>
+  <text x="66" y="416" font-size="10" fill="#334155">Both peers bind/reuse links and run QUIC path validation</text>
+
+  <path d="M 247 430 L 247 456" fill="none" stroke="#dc2626" stroke-width="1.5" marker-end="url(#arrow-red)"/>
+  <text x="255" y="447" font-size="9.5" font-weight="600" fill="#b91c1c">refused / quota blocked / probe failed</text>
+
+  <rect x="54" y="458" width="386" height="106" rx="7" fill="#fef2f2" stroke="#ef4444" stroke-width="1.2"/>
+  <text x="66" y="476" font-size="11" font-weight="600" fill="#991b1b">Backoff, Refusals &amp; Target Cooldown</text>
+  <text x="66" y="492" font-size="9.5" fill="#334155">• Start/probe failure: exp backoff 2s -&gt; 60s (rotates local end)</text>
+  <text x="66" y="508" font-size="9.5" fill="#334155">• QuotaExhausted: bucket refill / UnvalidatedTarget TargetWaits</text>
+  <text x="66" y="524" font-size="9.5" fill="#334155">• MigrationRequired: pair backoff | HandshakeForbidden: permanent</text>
+  <text x="66" y="540" font-size="9.5" fill="#7f1d1d">• CANDIDATE_ADDRESS_WITHDRAWN: blocks gen until gen+1</text>
+  <text x="66" y="555" font-size="9" fill="#64748b">(next_deadline wakes orchestrator on expiry or address update)</text>
+
+  <!-- Loop 2 return rail -->
+  <path d="M 54 511 L 38 511 L 38 303 L 52 303" fill="none" stroke="#b45309" stroke-width="1.5" marker-end="url(#arrow-amber)"/>
+  <text x="28" y="407" transform="rotate(-90 28 407)" text-anchor="middle" font-size="9.5" font-weight="600" fill="#92400e">retry on timer / refill / update</text>
+
+  <!-- Loop 3: Active direct path, keepalive & fallback/re-punch -->
+  <rect x="502" y="234" width="320" height="346" rx="10" fill="#ecfdf5" stroke="#059669" stroke-width="1.3"/>
+  <text x="516" y="253" font-size="11.5" font-weight="700" fill="#065f46">Loop 3 — Direct Path, Keepalive &amp; Fallback</text>
+
+  <rect x="514" y="264" width="296" height="88" rx="7" fill="#ffffff" stroke="#10b981" stroke-width="1.2"/>
+  <text x="526" y="282" font-size="11" font-weight="600" fill="#065f46">Active Direct Path (PathId::new(k))</text>
+  <text x="526" y="298" font-size="10" fill="#334155">Carries streams &amp; datagrams; clears</text>
+  <text x="526" y="313" font-size="10" fill="#334155">backoff &amp; TargetWaits (Path 0 standby)</text>
+  <rect x="524" y="322" width="276" height="22" rx="5" fill="#d1fae5" stroke="#10b981" stroke-width="0.9"/>
+  <text x="662" y="337" text-anchor="middle" font-size="9.3" font-weight="600" fill="#065f46">↻ 10s idle -&gt; PingPath | new ACK -&gt; reset timer</text>
+
+  <path d="M 662 352 L 662 382" fill="none" stroke="#dc2626" stroke-width="1.5" marker-end="url(#arrow-red)"/>
+  <rect x="528" y="359" width="268" height="17" rx="4" fill="#ecfdf5"/>
+  <text x="662" y="371" text-anchor="middle" font-size="9.3" font-weight="600" fill="#b91c1c">30s consent_timeout / uplink drop / NAT expiry</text>
+
+  <rect x="514" y="384" width="296" height="68" rx="7" fill="#fef2f2" stroke="#ef4444" stroke-width="1.2"/>
+  <text x="526" y="402" font-size="11" font-weight="600" fill="#991b1b">Direct Path Abandoned</text>
+  <text x="526" y="418" font-size="10" fill="#334155">PATH_UNSTABLE_OR_POOR / peer abandon</text>
+  <text x="526" y="434" font-size="10" fill="#334155">Removes active path; triggers retry backoff</text>
+
+  <path d="M 662 452 L 662 480" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow-slate)"/>
+  <text x="670" y="470" font-size="9.5" font-weight="600" fill="#334155">seamless fallback</text>
+
+  <rect x="514" y="482" width="296" height="82" rx="7" fill="#f1f5f9" stroke="#64748b" stroke-width="1.2"/>
+  <text x="526" y="500" font-size="11" font-weight="600" fill="#0f172a">Fallback on Forwarded Path (PathId::ZERO)</text>
+  <text x="526" y="516" font-size="10" fill="#334155">App streams &amp; datagrams continue</text>
+  <text x="526" y="531" font-size="10" fill="#334155">uninterrupted on retained PathId::ZERO.</text>
+  <text x="526" y="547" font-size="9.8" font-weight="600" fill="#065f46">Loop 2 retries -&gt; new PathId::new(k+1)</text>
+
+  <!-- Bridges between Loop 2 and Loop 3 -->
+  <path d="M 440 384 L 477 384 L 477 308 L 512 308" fill="none" stroke="#059669" stroke-width="1.6" marker-end="url(#arrow-green)"/>
+  <rect x="453" y="338" width="48" height="16" rx="4" fill="#f8fafc"/>
+  <text x="477" y="349" text-anchor="middle" font-size="9.2" font-weight="600" fill="#047857">validated</text>
+
+  <path d="M 514 428 L 477 428 L 477 504 L 442 504" fill="none" stroke="#dc2626" stroke-width="1.5" marker-end="url(#arrow-red)"/>
+  <rect x="453" y="458" width="48" height="16" rx="4" fill="#f8fafc"/>
+  <text x="477" y="469" text-anchor="middle" font-size="9.2" font-weight="600" fill="#b91c1c">re-punch</text>
+
+  <!-- Continuity rail from fallback back to retained baseline PathId::ZERO -->
+  <path d="M 810 523 L 838 523 L 838 42 L 824 42" fill="none" stroke="#475569" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arrow-slate)"/>
+  <text x="852" y="282" transform="rotate(-90 852 282)" text-anchor="middle" font-size="9.5" font-weight="600" fill="#475569">retained PathId::ZERO fallback continuity</text>
+</svg>

@@ -136,9 +136,9 @@ cargo run
 snafu = { package = "nitori_snafu", version = "0.1.0-alpha.2", default-features = false, features = ["rust_1_81"] }
 ```
 
-To see why the stack uses `nitori_snafu` (conditional `Debug`/`Display`/`Error` bounds for generic protocol errors), see [Buffers, Crypto & Errors](/docs/0.1-alpha/nitori/buffers-crypto-and-errors/#error-handling-nitori_snafu).
+To see why the stack uses `nitori_snafu` (conditional `Debug`/`Display`/`Error` bounds for generic protocol errors), see [Error Handling (`nitori_snafu`)](/docs/0.1-alpha/nitori/errors/).
 
-To write custom resource-lending `#[call]` operations (including `ReadLimit` and streaming `DATA` frame parsing), continue to [Calls & I/O](/docs/0.1-alpha/nitori/calls-and-io/) and [Codecs & TLV](/docs/0.1-alpha/nitori/codecs-and-tlv/).
+To write custom resource-lending `#[call]` operations (including `ReadLimit` and streaming `DATA` frame parsing), continue to [Calls](/docs/0.1-alpha/nitori/calls/), [Streaming I/O](/docs/0.1-alpha/nitori/io/), and [Structured Codecs](/docs/0.1-alpha/nitori/codecs/).
 
 ---
 
@@ -213,7 +213,7 @@ For protocol layers not yet published to crates.io (`kasen`, `iku`, `kyouko`, `k
    );
    ```
 
-   For a runnable capsule forwarding and wire-width preservation example, run `cargo test --locked -p iku_capsule --doc` inside the cloned `iku` repository (see [`iku_capsule/src/lib.rs`](https://github.com/opengensokyonet/iku/blob/main/crates/iku_capsule/src/lib.rs) and [Codecs & TLV](/docs/0.1-alpha/nitori/codecs-and-tlv/#example-2-capsule-wire-width-preservation-iku_capsule)).
+   For a runnable capsule forwarding and wire-width preservation example, run `cargo test --locked -p iku_capsule --doc` inside the cloned `iku` repository (see [`iku_capsule/src/lib.rs`](https://github.com/opengensokyonet/iku/blob/main/crates/iku_capsule/src/lib.rs) and [TLV Envelopes](/docs/0.1-alpha/nitori/codecs/tlv/#example-2-capsule-wire-width-preservation-iku_capsule)).
 
 ### Running repository check suites and local API docs
 
