@@ -4,7 +4,7 @@ linkTitle: Core Primitives
 weight: 50
 toc: true
 sidebar:
-  open: true
+  open: false
 aliases:
   - /docs/nitori/primitives/
 params:

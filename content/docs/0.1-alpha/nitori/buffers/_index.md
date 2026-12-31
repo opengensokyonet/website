@@ -4,7 +4,7 @@ linkTitle: Buffers & Bytes
 weight: 40
 toc: true
 sidebar:
-  open: true
+  open: false
 aliases:
   - /docs/nitori/buffers/
   - /docs/nitori/buffers-and-bytes/

@@ -4,7 +4,7 @@ linkTitle: Cryptography
 weight: 80
 toc: true
 sidebar:
-  open: true
+  open: false
 aliases:
   - /docs/nitori/crypto/
 params:

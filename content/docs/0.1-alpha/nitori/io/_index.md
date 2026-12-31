@@ -4,7 +4,7 @@ linkTitle: Streaming I/O
 weight: 20
 toc: true
 sidebar:
-  open: true
+  open: false
 aliases:
   - /docs/nitori/io/
 params:
@@ -23,14 +23,30 @@ params:
 
 ## 1. Byte I/O vs. item I/O
 
-`nitori_io` defines **ten capabilities** ([`nitori_io/src/lib.rs:50–61`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_io/src/lib.rs#L50-L61)) split between continuous byte streams and discrete owned items because their progress, EOF, backpressure, and cancellation contracts differ fundamentally:
+`nitori_io` defines **ten capabilities** ([`nitori_io/src/lib.rs:50–61`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_io/src/lib.rs#L50-L61)) split between two families whose progress, EOF, backpressure, and cancellation rules differ fundamentally:
 
-| Property | Byte I/O (`Read`, `ReadChunk`, `Skip`, `AtEnd`, `ExactLen`, `Write<O>`, `WriteLent<O>`, `Flush`) | Item I/O (`ReceiveItem`, `SendItem<Item, O>`) |
-| --- | --- | --- |
-| **Unit of progress** | Variable-length byte segments (`ReadSegment<M>`, `ChunkSegment<C, M>`, `WriteSegment<R>`, `LentSegment<R, T>`); read segments and chunks stop where byte metadata changes. | One whole owned item per poll (`Value<Item, Metadata>`). |
-| **EOF / closure** | `Ok(None)` on a non-empty read destination means EOF (on an empty destination it means zero progress, not EOF). `AtEnd` queries EOF without consuming bytes; `ExactLen: AtEnd` queries exact remaining length. | `Ok(None)` on `ReceiveItem` means the source ended normally (may have discarded earlier items if a queue was cleared). `AtEnd` is not required. |
-| **Backpressure & partial progress** | `Write<O>` may accept a prefix of `input`; `WriteLent<O>: Write<O>` lends sink storage directly into a synchronous fill closure. `Flush` hands every accepted byte to lower layers and flushes them (does not imply remote delivery). | `SendItem<Item, O>` takes an item whole from `&mut Option<Value<Item, &O>>` or leaves it in the slot on `Pending`, `Err`, or `Ok(None)` (e.g., a bounded capacity reached). Sinks that buffer items flush them via `Flush`. |
-| **Cancellation** | A single `Pending` or `Err` poll consumes no bytes, but multi-poll derived operations (`read_exact`, `write_all`, `copy_chunks`, `copy_buffered`) preserve completed prefixes and never roll back. `Whole<T>` / `PoisonState` in [`nitori_codec`](/docs/0.1-alpha/nitori/codecs/#5-interruption-and-cancellation-wholet-poisonstate-poisonable) tracks mid-value interruption (`Midway` / `Interrupted`). | Dropping a waiting `ReceiveItem` or `SendItem` loses no item; multi-waiter sources wake every waiting receiver/sender on arrival or closure so a single wake cannot target a dropped wait. |
+- **Byte I/O** — `Read`, `ReadChunk`, `Skip`, `AtEnd`, `ExactLen`, `Write<O>`, `WriteLent<O>`, and `Flush`.
+- **Item I/O** — `ReceiveItem` and `SendItem<Item, O>`.
+
+### Unit of progress
+
+- **Byte I/O:** advances in variable-length byte segments (`ReadSegment<M>`, `ChunkSegment<C, M>`, `WriteSegment<R>`, `LentSegment<R, T>`). Read segments and chunks stop wherever byte metadata changes so distinct attributes are never silently mixed.
+- **Item I/O:** moves one whole owned item per poll (`Value<Item, Metadata>`).
+
+### EOF and closure
+
+- **Byte I/O:** `Ok(None)` on a **non-empty** read destination signals EOF; on an empty destination it signals zero progress, not EOF. `AtEnd` queries EOF without consuming bytes, and `ExactLen: AtEnd` queries the exact remaining byte count.
+- **Item I/O:** `Ok(None)` on `ReceiveItem` means the source ended normally (it may have dropped earlier items if a queue was cleared). `AtEnd` is not required.
+
+### Backpressure and partial progress
+
+- **Byte I/O:** `Write<O>` may accept only a prefix of `input`; `WriteLent<O>: Write<O>` lends sink storage directly into a synchronous fill closure. `Flush` hands all accepted bytes to lower layers and flushes them (it does not imply remote delivery).
+- **Item I/O:** `SendItem<Item, O>` takes an item whole from `&mut Option<Value<Item, &O>>` or leaves it untouched in the slot on `Pending`, `Err`, or `Ok(None)` (for example when a bounded capacity is reached). Sinks that buffer items flush them via `Flush`.
+
+### Cancellation
+
+- **Byte I/O:** a single `Pending` or `Err` poll consumes no bytes, while multi-poll derived operations (`read_exact`, `write_all`, `copy_chunks`, `copy_buffered`) preserve completed prefixes and never roll back. Use `Whole<T>` / `PoisonState` in [`nitori_codec`](/docs/0.1-alpha/nitori/codecs/#5-interruption-and-cancellation-wholet-poisonstate-poisonable) to track mid-value interruption (`Midway` / `Interrupted`).
+- **Item I/O:** dropping a waiting `ReceiveItem` or `SendItem` loses no item; multi-waiter sources wake every waiting receiver or sender on arrival or closure so a single wake cannot target a dropped wait.
 
 {{< callout type="info" >}}
 **Close and seek are intentionally not `nitori_io` capabilities:** Neither `Shutdown` nor `Seek` exists as a `nitori_io` trait. Transport half-close, stream reset, and cursor seeking remain explicit operations on the underlying receiver or protocol handle, and no bridge or adapter flushes implicitly on `Drop`.

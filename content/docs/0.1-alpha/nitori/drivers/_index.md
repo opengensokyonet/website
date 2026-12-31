@@ -4,7 +4,7 @@ linkTitle: Connection Drivers
 weight: 70
 toc: true
 sidebar:
-  open: true
+  open: false
 aliases:
   - /docs/nitori/drivers/
   - /docs/nitori/drivers-and-timers/

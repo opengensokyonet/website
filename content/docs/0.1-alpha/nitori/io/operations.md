@@ -21,32 +21,70 @@ Import `use nitori_io::prelude::*;` to bring all ten capability traits and every
 
 ---
 
-## 1. Complete operation reference
+## 1. Operation reference
 
-In the table below, `M = F::Metadata`, `R = <F as Write<O>>::Report` (or `<F as SendItem<Item, O>>::Report`), and `E` is the capability's `Error` (for copies, `RE` is the source error, `WE` is the sink error, and `AE` is `<S as AtEnd>::RemainderError`).
+Throughout this section, `M = F::Metadata`, `R = <F as Write<O>>::Report` (or `<F as SendItem<Item, O>>::Report`), and `E` is the capability's `Error` (for copies, `RE` is the source error, `WE` is the sink error, and `AE` is `<S as AtEnd>::RemainderError`).
 
-| Category | Access method / Function | Operation struct | Final output | Notes & bounds |
-| --- | --- | --- | --- | --- |
-| **Primitive read** | `io.read(&mut dest)` | `read::Read` | `Result<Option<ReadSegment<M>>, E>` | Empty `dest` reaches host; `None` on non-empty `dest` = EOF. |
-| **Primitive chunk** | `io.read_chunk(max)` | `read_chunk::ReadChunk` | `Result<Option<ChunkSegment<F::Chunk, M>>, E>` | `max: NonZeroUsize`; stops at metadata change. |
-| **Primitive skip** | `io.skip(max)` | `skip::Skip` | `Result<Option<F::Count>, E>` | `max: Min<F::Count, Output = F::Count> + Clone` (e.g., `usize`, `u64`, `Infinite`). |
-| **Source queries** | `io.at_end()` / `io.remaining_len()` | `at_end::AtEnd` / `exact_len::ExactLen` | `Result<bool, RErr>` / `Result<F::Length, RErr>` | Non-consuming; async-only (`#[capability]`). |
-| **Primitive write** | `io.write(&mut input, &opts)` | `write::Write` | `Result<Option<WriteSegment<R>>, E>` | Advances `input` cursor by accepted count; `None` = nothing accepted. |
-| **Primitive flush** | `io.flush()` | `flush::Flush` | `Result<(), E>` | Flushes this layer and all lower layers; does not imply remote delivery. |
-| **Primitive items** | `io.receive_item()` / `io.send_item(&mut slot)` | `receive_item::ReceiveItem` / `send_item::SendItem` | `Result<Option<Value<Item, M>>, E>` / `Result<Option<R>, E>` | `slot: &mut Option<Value<Item, &O>>`; unaccepted item stays in `slot`. |
-| **Exact / full reads** | `io.read_exact(&mut dest, len)` | `calls::ReadExact` | `Result<M, ReadExactError<E>>` | Checks `dest.remaining_mut() >= len` before any I/O; needs `M: Combine`. |
-| **Read to EOF** | `io.read_to_end(&mut dest)` | `calls::ReadToEnd` | `Result<ReadTotal<M>, ReadToEndError<E>>` | Full `dest` before confirmed EOF returns `DestinationFullError` (no probe byte). |
-| **Chunk streams** | `io.read_chunks(max, chunk_max)` | `calls::ReadChunks` | Yields `ChunkSegment`; final `Result<usize, ReadChunksError<E>>` | Streams `ControlFlow::Continue(seg)` then `Break(...)`; EOF is `Ok(total)`. |
-| **Exact chunk stream** | `io.read_chunks_exact(len, chunk_max)` | `calls::ReadChunksExact` | Yields `ChunkSegment`; final `Result<(), ReadChunksExactError<E>>` | Premature EOF returns `IncompleteError` with completed count. |
-| **Fixed array read** | `io.read_array::<N>()` | `calls::ReadArray<N>` | `Result<Value<[u8; N], M>, ReadArrayError<E>>` | Zero-length completes locally with `M::default()`. |
-| **Endian numeric reads** | `io.read_le::<T>()` / `io.read_be::<T>()` | `calls::ReadLe<T>` / `calls::ReadBe<T>` | `Result<Value<T, M>, ReadLeError<E>>` / `ReadBeError<E>` | All 14 `EndianValue` primitives (see below); reads full `size_of::<T>()` first. |
-| **Full & array writes** | `io.write_all(input, opts)` / `io.write_array(arr, opts)` | `calls::WriteAll` / `calls::WriteArray<N>` | `Result<R, WriteAllError<E>>` / `WriteArrayError<E>` | Pass `&mut buf` to `write_all` to retain unaccepted tail on error/cancel. |
-| **Endian numeric writes** | `io.write_le(val, opts)` / `io.write_be(val, opts)` | `calls::WriteLe<T>` / `calls::WriteBe<T>` | `Result<R, WriteLeError<E>>` / `WriteBeError<E>` | All 14 `EndianValue` primitives; `R: Combine`. |
-| **Derived skips** | `io.skip_exact(len)` / `io.skip_to_end()` | `calls::SkipExact` / `calls::SkipToEnd` | `Result<(), SkipExactError<E, Count>>` / `Result<(), E>` | `SkipExactError` carries non-zero `SkipRemainder<Count>` (`remaining()`). |
-| **Stream copies** | `calls::copy_chunks(src, dst, max)` | `calls::CopyChunks` | `Result<CopyTotal<M, R>, CopyChunksError<RE, WE>>` | `ReadChunk` → `Write<M>`; avoids copying owned chunks (`Bytes`). |
-| **Lent-storage copy** | `calls::copy_into_lent(src, dst, max)` | `calls::CopyIntoLent` | `Result<CopyTotal<M, R>, CopyIntoLentError<RE, WE, AE>>` | `Read + AtEnd` → `WriteLent<M>` (`M: Combine + Clone`); zero intermediate buffer; safe on cancel while waiting. |
-| **Buffered copy** | `calls::copy_buffered(src, dst, buf)` | `calls::CopyBuffered` | `Result<CopyTotal<M, R>, CopyBufferedError<RE, WE>>` | `Read` → `Write<M>` via `&mut [u8]`; flushes each metadata segment before reading next. |
-| **Owned item send** | `io.send(item, opts)` | `calls::send::Send` | `Result<R, SendError<E>>` | Struct lives in `calls::send` to avoid shadowing `core::marker::Send`; drops unaccepted item on error/cancel (`SendError::SendZero` on `Ok(None)`). |
+### Primitive capability operations
+
+Each capability trait generates a one-step operation matching a single poll of the host:
+
+- **Read bytes — `io.read(&mut dest)`** (`read::Read`) → `Result<Option<ReadSegment<M>>, E>`
+  Reads one homogeneous-metadata segment into `dest`. An empty `dest` still reaches the host; `Ok(None)` on a **non-empty** `dest` signals EOF.
+- **Read an owned chunk — `io.read_chunk(max)`** (`read_chunk::ReadChunk`) → `Result<Option<ChunkSegment<F::Chunk, M>>, E>`
+  Takes `max: NonZeroUsize` and returns one chunk, stopping where metadata changes.
+- **Skip bytes — `io.skip(max)`** (`skip::Skip`) → `Result<Option<F::Count>, E>`
+  Skips up to `max: Min<F::Count, Output = F::Count> + Clone` (such as `usize`, `u64`, or `Infinite`).
+- **Query EOF or remaining length — `io.at_end()` / `io.remaining_len()`** (`at_end::AtEnd` / `exact_len::ExactLen`) → `Result<bool, RErr>` / `Result<F::Length, RErr>`
+  Non-consuming source queries. Async-only (`#[capability]`, no `sync_*` host methods).
+- **Write bytes — `io.write(&mut input, &opts)`** (`write::Write`) → `Result<Option<WriteSegment<R>>, E>`
+  Advances `input` by the accepted byte count; `Ok(None)` means nothing was accepted.
+- **Flush — `io.flush()`** (`flush::Flush`) → `Result<(), E>`
+  Flushes this layer and all lower layers; does not imply remote delivery.
+- **Receive / send a discrete item — `io.receive_item()` / `io.send_item(&mut slot)`** (`receive_item::ReceiveItem` / `send_item::SendItem`) → `Result<Option<Value<Item, M>>, E>` / `Result<Option<R>, E>`
+  `send_item` takes `slot: &mut Option<Value<Item, &O>>` and leaves any unaccepted item intact in `slot`.
+
+### Derived reads
+
+- **`io.read_exact(&mut dest, len)`** (`calls::ReadExact`) → `Result<M, ReadExactError<E>>`
+  Checks `dest.remaining_mut() >= len` before issuing any I/O; requires `M: Combine`.
+- **`io.read_to_end(&mut dest)`** (`calls::ReadToEnd`) → `Result<ReadTotal<M>, ReadToEndError<E>>`
+  Reads until confirmed EOF. If `dest` fills up before EOF is confirmed, returns `DestinationFullError` without reading a probe byte.
+- **`io.read_chunks(max, chunk_max)`** (`calls::ReadChunks`)
+  Streams `ControlFlow::Continue(ChunkSegment)` items and finishes with `Result<usize, ReadChunksError<E>>` (`Ok(total)` on EOF).
+- **`io.read_chunks_exact(len, chunk_max)`** (`calls::ReadChunksExact`)
+  Streams `ControlFlow::Continue(ChunkSegment)` items up to `len` bytes and finishes with `Result<(), ReadChunksExactError<E>>`. Premature EOF returns `IncompleteError` with the completed count.
+- **`io.read_array::<N>()`** (`calls::ReadArray<N>`) → `Result<Value<[u8; N], M>, ReadArrayError<E>>`
+  Reads exactly `N` bytes into a stack array; `N = 0` completes locally with `M::default()`.
+- **`io.read_le::<T>()` / `io.read_be::<T>()`** (`calls::ReadLe<T>` / `calls::ReadBe<T>`) → `Result<Value<T, M>, ReadLeError<E>>` / `ReadBeError<E>`
+  Reads all `size_of::<T>()` bytes first, then decodes any of the 14 `EndianValue` primitives (see Section 2).
+
+### Derived writes and skips
+
+- **`io.write_all(input, opts)`** (`calls::WriteAll`) → `Result<R, WriteAllError<E>>`
+  Writes the entire input buffer; pass `&mut buf` to retain any unaccepted tail on error or cancellation.
+- **`io.write_array(arr, opts)`** (`calls::WriteArray<N>`) → `Result<R, WriteArrayError<E>>`
+  Writes a fixed `[u8; N]` array in full.
+- **`io.write_le(val, opts)` / `io.write_be(val, opts)`** (`calls::WriteLe<T>` / `calls::WriteBe<T>`) → `Result<R, WriteLeError<E>>` / `WriteBeError<E>`
+  Encodes any of the 14 `EndianValue` primitives and writes all bytes; requires `R: Combine`.
+- **`io.skip_exact(len)`** (`calls::SkipExact`) → `Result<(), SkipExactError<E, Count>>`
+  Skips exactly `len` bytes; on early EOF, `SkipExactError` carries the non-zero `SkipRemainder<Count>` (`remaining()`).
+- **`io.skip_to_end()`** (`calls::SkipToEnd`) → `Result<(), E>`
+  Discards bytes until EOF.
+
+### Stream-to-stream copies
+
+- **`calls::copy_chunks(src, dst, max)`** (`calls::CopyChunks`) → `Result<CopyTotal<M, R>, CopyChunksError<RE, WE>>`
+  Transfers `ReadChunk` → `Write<M>`, avoiding copies for owned chunks such as `Bytes`.
+- **`calls::copy_into_lent(src, dst, max)`** (`calls::CopyIntoLent`) → `Result<CopyTotal<M, R>, CopyIntoLentError<RE, WE, AE>>`
+  Transfers `Read + AtEnd` → `WriteLent<M>` (`M: Combine + Clone`) with zero intermediate buffer; safe to cancel while waiting on the source.
+- **`calls::copy_buffered(src, dst, buf)`** (`calls::CopyBuffered`) → `Result<CopyTotal<M, R>, CopyBufferedError<RE, WE>>`
+  Transfers `Read` → `Write<M>` through a caller-supplied `&mut [u8]`, flushing each metadata segment before reading the next.
+
+### Owned item send
+
+- **`io.send(item, opts)`** (`calls::send::Send`) → `Result<R, SendError<E>>`
+  Convenience wrapper that takes ownership of `item` instead of requiring an external `&mut Option<_>` slot. The operation struct lives at `calls::send::Send` so it does not shadow `core::marker::Send`; an unaccepted item is dropped on error or cancellation, and `Ok(None)` from the host maps to `SendError::SendZero`.
 
 ---
 

@@ -4,7 +4,7 @@ linkTitle: Structured Codecs
 weight: 30
 toc: true
 sidebar:
-  open: true
+  open: false
 aliases:
   - /docs/nitori/codecs/
   - /docs/nitori/codecs-and-tlv/

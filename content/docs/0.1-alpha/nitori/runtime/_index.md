@@ -4,7 +4,7 @@ linkTitle: Host & Runtime
 weight: 60
 toc: true
 sidebar:
-  open: true
+  open: false
 aliases:
   - /docs/nitori/runtime/
   - /docs/crates/runtime-and-errors/

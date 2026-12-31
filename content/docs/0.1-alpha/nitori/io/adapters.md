@@ -16,18 +16,46 @@ params:
 
 ## 1. Adapters (`nitori_io::adapters`)
 
-Every adapter composes cleanly on **either** a `Receiver` (outside an operation) or a `ReceiverAccess` (inside a `#[call]` via `ProvideAccess` / `ViewProjection`, except `Chunked`, `SegmentJoin`, and `UnitWriteBuffer` which wrap `Receiver`s directly). Adapters forward all unrelated capabilities unchanged:
+Every adapter composes cleanly on **either** a `Receiver` (outside an operation) or a `ReceiverAccess` (inside a `#[call]` via `ProvideAccess` / `ViewProjection`), except `Chunked`, `SegmentJoin`, and `UnitWriteBuffer`, which wrap `Receiver`s directly. Adapters forward all unrelated capabilities unchanged.
 
-| Adapter (`Family`) | Source file | Responsibility & key semantics |
-| --- | --- | --- |
-| **`ReadLimit<IO, L, B>`** (`Limited<F, L>`) | [`read_limit.rs`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_io/src/adapters/read_limit.rs) | Enforces an upper byte quota `L: ByteLength` across `Read`, `ReadChunk`, `Skip`, `AtEnd`, and `ExactLen` (returning `Min` of quota and inner length). At zero, reports EOF without polling inner. Supports `new(io, quota)` and `borrowing(io, &mut quota)` + `into_parts()`. **Bytes only:** writes, flushes, and items pass through uncounted. |
-| **`WriteLimit<IO, L, B>`** (`WriteLimited<F, L>`) | [`write_limit.rs`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_io/src/adapters/write_limit.rs) | Enforces an upper byte budget `L: ByteLength` shared by `Write` and `WriteLent`. At zero, returns `Ok(None)` without polling inner (surfaced by `write_all` / copies as `WriteZeroError`). Supports `new` / `borrowing` / `into_parts()`. Flushes, reads, and items pass through uncounted. |
-| **`ReadSkip<IO>` / `ReadChunkSkip<IO>`** (`Skippable<F, S>`) | [`skip.rs`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_io/src/adapters/skip.rs) | Adds `Skip<Count = usize>` to sources without native skipping: `ReadSkip` discards up to 8 KiB per poll into a stack scratch buffer; `ReadChunkSkip` takes and drops one `ReadChunk` per poll without copying. Forwards all other capabilities. |
-| **`SegmentJoin<IO, S>`** (`Joined<G>`) | [`segment_join.rs`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_io/src/adapters/segment_join.rs) | Joins a `nitori_call::Segmented` source (e.g., payload segments spanning multiple protocol frames) into one continuous read stream (`Read`, `ReadChunk`, `Skip`, `AtEnd`). Runs `NextSegment` inside an inline `CallSlot` (`new`, making the wrapper `!Unpin`) or a caller-pinned slot (`borrowing`), surviving dropped read operations with zero allocation. Does **not** offer `ExactLen`, writes, or items. |
-| **`UnitWriteBuffer<W, B>`** | [`unit_write_buffer.rs`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_io/src/adapters/unit_write_buffer.rs) | Buffers `Write<()>` calls into fixed caller-provided storage `B: AsRef<[u8]> + AsMut<[u8]>` (rejecting empty storage with `ZeroCapacityError`), emitting full buffers or `Flush` tails as single units via `WriteUnit::write_payload` in an inline `CallSlot` (`!Unpin`, zero allocation). Pending or failed unit writes preserve the buffered bytes; dropping discards unflushed bytes. Offers `Write<()>` and `Flush` only. |
-| **`MergedMetadata<IO, M, B>`** (`Merging<F, M>`) | [`merged_metadata.rs`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_io/src/adapters/merged_metadata.rs) | Accumulates metadata from `Read`, `ReadChunk`, and `ReceiveItem` in order via `Combine` into an owned (`new`) or borrowed (`borrowing`) accumulator, exposing `Metadata = ()` to inner parsers that do not handle metadata directly. Skips, length queries, writes, and sends pass through. |
-| **`MappedOptions<IO, P>`** (`OptionsMapping<F, P>`) | [`options.rs`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_io/src/adapters/options.rs) | Adapts `Write<O>`, `WriteLent<O>` (requires `O: Clone`), and `SendItem<Item, O>` into `Write<M>` / `WriteLent<M>` / `SendItem<Item, M>` using `P: MapOptions<M, Options = O>` (or `FixedOptions(o)` for constant options). Uses an RAII guard on `SendItem` so an unaccepted item returns to the caller's slot even on unwind. Reads, receives, and flushes pass through. |
-| **`Chunked<T>`** | [`adapters.rs`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_io/src/adapters.rs) | Adds copying `ReadChunk<Chunk = Bytes>` to any `Read` receiver (including bridges) with an explicit `chunk_capacity: NonZeroUsize`. Retains empty scratch storage across `Pending`, never prefetches, and forwards all other capabilities. Note: short reads still retain the full `min(max, chunk_capacity)` `BytesMut` allocation. |
+### `ReadLimit` and `WriteLimit` — byte quotas and budgets
+
+- **`ReadLimit<IO, L, B>`** (family `Limited<F, L>`, [`read_limit.rs`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_io/src/adapters/read_limit.rs)):
+  Enforces an upper byte quota `L: ByteLength` across `Read`, `ReadChunk`, `Skip`, `AtEnd`, and `ExactLen` (returning the `Min` of the remaining quota and inner length). Once the quota reaches zero, it reports EOF without polling the inner receiver. Supports `new(io, quota)`, `borrowing(io, &mut quota)`, and `into_parts()`. **Bytes only:** writes, flushes, and items pass through uncounted.
+- **`WriteLimit<IO, L, B>`** (family `WriteLimited<F, L>`, [`write_limit.rs`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_io/src/adapters/write_limit.rs)):
+  Enforces an upper byte budget `L: ByteLength` shared by `Write` and `WriteLent`. At zero budget, it returns `Ok(None)` without polling the inner sink (surfaced by `write_all` and copies as `WriteZeroError`). Supports `new`, `borrowing`, and `into_parts()`. Flushes, reads, and items pass through uncounted.
+
+### `ReadSkip` and `ReadChunkSkip` — synthesized skipping
+
+- **`ReadSkip<IO>` / `ReadChunkSkip<IO>`** (family `Skippable<F, S>`, [`skip.rs`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_io/src/adapters/skip.rs)):
+  Adds `Skip<Count = usize>` to sources that lack native skipping, forwarding all other capabilities unchanged:
+  - `ReadSkip` discards up to 8 KiB per poll into a stack scratch buffer;
+  - `ReadChunkSkip` takes and drops one `ReadChunk` per poll without copying.
+
+### `SegmentJoin` — continuous reading across segmented sources
+
+- **`SegmentJoin<IO, S>`** (family `Joined<G>`, [`segment_join.rs`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_io/src/adapters/segment_join.rs)):
+  Joins a `nitori_call::Segmented` source (such as payload chunks spanning multiple protocol frames) into one continuous read stream exposing `Read`, `ReadChunk`, `Skip`, and `AtEnd`. Runs `NextSegment` inside an inline `CallSlot` (`new`, making the wrapper `!Unpin`) or a caller-pinned slot (`borrowing`), surviving dropped read operations with zero allocation. Does **not** expose `ExactLen`, writes, or items.
+
+### `UnitWriteBuffer` — fixed-storage framing over `WriteUnit`
+
+- **`UnitWriteBuffer<W, B>`** ([`unit_write_buffer.rs`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_io/src/adapters/unit_write_buffer.rs)):
+  Buffers `Write<()>` calls into fixed caller-provided storage `B: AsRef<[u8]> + AsMut<[u8]>` (rejecting empty storage with `ZeroCapacityError`), emitting full buffers or `Flush` tails as single units via `WriteUnit::write_payload` in an inline `CallSlot` (`!Unpin`, zero allocation). Pending or failed unit writes preserve the buffered bytes; dropping discards unflushed bytes. Exposes `Write<()>` and `Flush` only.
+
+### `MergedMetadata` — accumulating read attributes
+
+- **`MergedMetadata<IO, M, B>`** (family `Merging<F, M>`, [`merged_metadata.rs`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_io/src/adapters/merged_metadata.rs)):
+  Accumulates metadata from `Read`, `ReadChunk`, and `ReceiveItem` in order via `Combine` into an owned (`new`) or borrowed (`borrowing`) accumulator, exposing `Metadata = ()` to inner parsers that do not handle metadata directly. Skips, length queries, writes, and sends pass through.
+
+### `MappedOptions` — translating write and send options
+
+- **`MappedOptions<IO, P>`** (family `OptionsMapping<F, P>`, [`options.rs`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_io/src/adapters/options.rs)):
+  Adapts `Write<O>`, `WriteLent<O>` (requires `O: Clone`), and `SendItem<Item, O>` into `Write<M>` / `WriteLent<M>` / `SendItem<Item, M>` using `P: MapOptions<M, Options = O>` (or `FixedOptions(o)` for constant options). Uses an RAII guard on `SendItem` so an unaccepted item returns to the caller's slot even on unwind. Reads, receives, and flushes pass through.
+
+### `Chunked` — owned chunk views over `Read`
+
+- **`Chunked<T>`** ([`adapters.rs`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_io/src/adapters.rs)):
+  Adds copying `ReadChunk<Chunk = Bytes>` to any `Read` receiver (including bridges) with an explicit `chunk_capacity: NonZeroUsize`. Retains empty scratch storage across `Pending`, never prefetches, and forwards all other capabilities. Short reads still retain the full `min(max, chunk_capacity)` `BytesMut` allocation.
 
 ### Exhaustive capability forwarding (`Lent<F>` & `adapters/forward.rs`)
 
@@ -56,12 +84,10 @@ Transparent pointer forwarding: `&mut T` and `Box<T>` forward supported capabili
 
 ## 3. External I/O bridges (`nitori_io::bridge`, requires `std`)
 
-| Type | Cargo feature | Direction & capabilities | Key caveats |
-| --- | --- | --- | --- |
-| **`bridge::Std<T>`** | `std` (default) | `std::io::Read` / `Write` → `Read`, `Write<()>` | Synchronous/blocking; `WouldBlock` & `Interrupted` stay `Err` (never `Pending`); **no `Flush`**. |
-| **`bridge::Tokio<T>`** | `tokio` | `tokio::io::AsyncRead` / `AsyncWrite` → `Read`, `Write<()>`, `Flush` | Supports `!Unpin` (`get_pin_mut`), non-`Send`, borrowed hosts; does **not** pull in a Tokio runtime. |
-| **`bridge::Futures<T>`** | `futures` | `futures_io::AsyncRead` / `AsyncWrite` → `Read`, `Write<()>`, `Flush` | Depends only on `futures-io`; supports `!Unpin` (`get_pin_mut`). |
-| **`bridge::ReadAccess<A, M>`** | `tokio` or `futures` | `ReceiverAccess` (inside a `#[call]`) → `tokio::io::AsyncRead` / `futures_io::AsyncRead` | Converts errors via `bridge::IntoIoError` (implemented for `io::Error` and `!`); buffers nothing; accumulates read segment metadata via `Combine` (`metadata()` / `take_metadata()`). Writing is not adapted because close is not a capability. |
+- **`bridge::Std<T>`** (feature `std`, default) — wraps `std::io::Read` / `Write` as `Read` and `Write<()>`. Synchronous/blocking: `WouldBlock` and `Interrupted` remain `Err` (never mapped to `Pending`), and `Flush` is intentionally not implemented.
+- **`bridge::Tokio<T>`** (feature `tokio`) — wraps `tokio::io::AsyncRead` / `AsyncWrite` as `Read`, `Write<()>`, and `Flush`. Supports `!Unpin` (`get_pin_mut`), non-`Send`, and borrowed hosts without pulling in a Tokio runtime.
+- **`bridge::Futures<T>`** (feature `futures`) — wraps `futures_io::AsyncRead` / `AsyncWrite` as `Read`, `Write<()>`, and `Flush`. Depends only on `futures-io` and supports `!Unpin` (`get_pin_mut`).
+- **`bridge::ReadAccess<A, M>`** (feature `tokio` or `futures`) — reverse bridge exposing a `ReceiverAccess` inside a `#[call]` as `tokio::io::AsyncRead` or `futures_io::AsyncRead`. Converts errors via `bridge::IntoIoError` (implemented for `io::Error` and `!`), buffers nothing, and accumulates segment metadata via `Combine` (`metadata()` / `take_metadata()`). Writing is not adapted in reverse because close is not a `nitori_io` capability.
 
 All inbound bridges (`Std`, `Tokio`, `Futures`) read through a bounded 8 KiB stack scratch buffer (no `unsafe`, no prefetching, no retained tail), write one contiguous input chunk per poll, do **not** implement `AtEnd` (copy them with `calls::copy_buffered`, not `copy_into_lent`), and never flush or close implicitly.
 
