@@ -1,0 +1,58 @@
+latest: "0.1-alpha"
+
+versions:
+  - id: "0.1-alpha"
+    label: "0.1-alpha"
+    status: "preview"
+    status_label: "Latest preview"
+    verified_date: "2026-12-31"
+    toolchain: "nightly-2026-12-22"
+    crates:
+      nitori_snafu:
+        version: "0.1.0-alpha.2"
+        source: "crates.io"
+        url: "https://crates.io/crates/nitori_snafu"
+      nitori_snafu_derive:
+        version: "0.1.0-alpha.1"
+        source: "crates.io"
+        url: "https://crates.io/crates/nitori_snafu_derive"
+      nitori:
+        version: "0.1.0-alpha.2"
+        source: "crates.io"
+        url: "https://crates.io/crates/nitori"
+      sakuya_var_int:
+        version: "0.1.0-alpha.1"
+        source: "crates.io"
+        url: "https://crates.io/crates/sakuya_var_int"
+      kasen:
+        version: "0.1.0-alpha.1"
+        source: "crates.io"
+        url: "https://crates.io/crates/kasen"
+      mystia:
+        version: "0.1.0-alpha.1"
+        source: "crates.io (rolling)"
+        url: "https://crates.io/crates/mystia"
+      iku:
+        version: "0.1.0-alpha.1 (staged)"
+        source: "Git main"
+        url: "https://github.com/opengensokyonet/iku"
+      kyouko:
+        version: "0.1.0-alpha.1 (staged)"
+        source: "Git main"
+        url: "https://github.com/opengensokyonet/kyouko"
+      kosuzu:
+        version: "0.1.0-alpha.1 (staged)"
+        source: "Git main"
+        url: "https://github.com/opengensokyonet/kosuzu"
+      sakuya:
+        version: "main@5eb73142"
+        source: "Git main"
+        url: "https://github.com/opengensokyonet/sakuya"
+      hatate:
+        version: "main@8f9e286"
+        source: "Git main"
+        url: "https://github.com/opengensokyonet/hatate"
+      yukari:
+        version: "main@7cc12e41"
+        source: "Git main"
+        url: "https://github.com/opengensokyonet/yukari"

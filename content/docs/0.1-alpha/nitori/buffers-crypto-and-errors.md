@@ -5,6 +5,12 @@ weight: 40
 toc: true
 aliases:
   - /docs/crates/runtime-and-errors/
+  - /docs/nitori/buffers-crypto-and-errors/
+params:
+  docsCrates:
+    - nitori
+    - nitori_snafu
+    - nitori_snafu_derive
 ---
 
 This page covers Nitori's storage, cryptography, and host-capability crates (`nitori_buffer`, `nitori_bytes`, `nitori_crypto`, `nitori_clock`, `nitori_runtime`, `nitori_sync`, `nitori_hetero`, `nitori_id`, `nitori_iter`) alongside the error-handling fork `nitori_snafu`.

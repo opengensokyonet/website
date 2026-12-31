@@ -1,0 +1,61 @@
+{{- $data := hugo.Data.docs_versions -}}
+{{- $currentId := .Params.docsVersion | default "" -}}
+{{- if and $data $currentId -}}
+  {{- $versions := $data.versions -}}
+  {{- $current := false -}}
+  {{- range $versions -}}
+    {{- if eq .id $currentId -}}
+      {{- $current = . -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $prefix := printf "/docs/%s/" $currentId -}}
+  {{- $subpath := strings.TrimPrefix $prefix .RelPermalink -}}
+  {{- $status := "preview" -}}
+  {{- $statusText := "Preview" -}}
+  {{- with $current -}}
+    {{- $status = .status | default "preview" -}}
+    {{- if eq $status "stable" -}}
+      {{- $statusText = "Stable" -}}
+    {{- else if eq $status "archived" -}}
+      {{- $statusText = "Archived" -}}
+    {{- else -}}
+      {{- $statusText = "Preview" -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $multi := gt (len $versions) 1 -}}
+  <div class="ogn-version-switcher" data-docs-version="{{ $currentId }}">
+    <div class="ogn-version-switcher-header">
+      <span class="ogn-version-switcher-label">Version</span>
+      <span class="ogn-version-badge ogn-version-badge--{{ $status }}">{{ $statusText }}</span>
+    </div>
+    <div class="ogn-version-select-wrap">
+      <select
+        class="ogn-version-select"
+        aria-label="Documentation version"
+        {{- if $multi }}
+          onchange="if (this.value) { window.location.href = this.value; }"
+        {{- else }}
+          disabled
+        {{- end }}
+      >
+        {{- range $v := $versions -}}
+          {{- $targetURL := printf "/docs/%s/" $v.id -}}
+          {{- if ne $subpath "" -}}
+            {{- $candidate := printf "/docs/%s/%s" $v.id (strings.TrimSuffix "/" $subpath) -}}
+            {{- with site.GetPage $candidate -}}
+              {{- $targetURL = .RelPermalink -}}
+            {{- end -}}
+          {{- end -}}
+          <option value="{{ $targetURL }}"{{ if eq $v.id $currentId }} selected{{ end }}>
+            {{- $v.label }}{{ if eq $v.id $data.latest }} (latest){{ end -}}
+          </option>
+        {{- end -}}
+      </select>
+      {{- if $multi -}}
+        <svg class="ogn-version-select-chevron" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+          <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
+        </svg>
+      {{- end -}}
+    </div>
+  </div>
+{{- end -}}

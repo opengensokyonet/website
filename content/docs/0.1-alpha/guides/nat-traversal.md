@@ -5,6 +5,12 @@ weight: 30
 toc: true
 aliases:
   - /docs/crates/nat-traversal/
+  - /docs/guides/nat-traversal/
+params:
+  docsCrates:
+    - yukari
+    - sakuya
+    - nitori
 ---
 
 ## What you will build
@@ -313,9 +319,9 @@ assert!(lab.net.fates()[fallback_mark..].iter().any(|f| {
 
 ## Reference
 
-- **Crate catalog & features**: [Package Index](/docs/crates/package-index/), [Feature Matrix](/docs/crates/feature-matrix/), [Platform & `no_std` Support](/docs/crates/platform-and-no-std/)
-- **Related protocol guides**: [QUIC Transport (`sakuya`)](/docs/guides/quic/), [HTTP & WebTransport (`hatate`)](/docs/guides/http-and-webtransport/)
-- **Verification**: [Interoperability & Verification](/docs/interop-and-verification/)
+- **Crate catalog & features**: [Package Index](/docs/0.1-alpha/crates/package-index/), [Feature Matrix](/docs/0.1-alpha/crates/feature-matrix/), [Platform & `no_std` Support](/docs/0.1-alpha/crates/platform-and-no-std/)
+- **Related protocol guides**: [QUIC Transport (`sakuya`)](/docs/0.1-alpha/guides/quic/), [HTTP & WebTransport (`hatate`)](/docs/0.1-alpha/guides/http-and-webtransport/)
+- **Verification**: [Interoperability & Verification](/docs/0.1-alpha/interop-and-verification/)
 - **Repository source files**:
   - [`yukari/crates/yukari_udp_network/src/field.rs`](https://github.com/opengensokyonet/yukari/blob/main/crates/yukari_udp_network/src/field.rs) & [`field/shutdown.rs`](https://github.com/opengensokyonet/yukari/blob/main/crates/yukari_udp_network/src/field/shutdown.rs) — real UDP discovery, `select!` orchestration, and connection-set teardown
   - [`yukari/crates/yukari_connection/src/part.rs`](https://github.com/opengensokyonet/yukari/blob/main/crates/yukari_connection/src/part.rs) & [`negotiation.rs`](https://github.com/opengensokyonet/yukari/blob/main/crates/yukari_connection/src/negotiation.rs) — `YukariArgs::client` / `entity` and role-enforced parameter negotiation

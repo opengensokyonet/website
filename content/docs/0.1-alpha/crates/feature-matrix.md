@@ -3,6 +3,19 @@ title: Umbrella Feature Matrix
 linkTitle: Feature Matrix
 weight: 20
 toc: true
+aliases:
+  - /docs/crates/feature-matrix/
+params:
+  docsCrates:
+    - nitori
+    - kasen
+    - iku
+    - kyouko
+    - kosuzu
+    - mystia
+    - sakuya
+    - hatate
+    - yukari
 ---
 
 This page summarizes Cargo feature flags across all nine protocol umbrella crates. Six umbrellas (`nitori`, `kasen`, `iku`, `kyouko`, `kosuzu`, `mystia`) correspond to checked-in umbrella manifests; the remaining three (`sakuya`, `hatate`, `yukari`) are **planned public contracts** whose umbrella manifests are not yet landed on `main`.
@@ -92,7 +105,7 @@ This page summarizes Cargo feature flags across all nine protocol umbrella crate
 ## Planned umbrella contracts (not yet landed on Git `main`)
 
 {{< callout type="info" >}}
-The `sakuya`, `hatate`, and `yukari` umbrella manifests are planned for the `0.1.0-alpha.1` release rollout and are not yet present in their Git `main` checkouts. Until published, depend directly on the fine-grained subcrates listed in the [Package Index](/docs/crates/package-index/).
+The `sakuya`, `hatate`, and `yukari` umbrella manifests are planned for the `0.1.0-alpha.1` release rollout and are not yet present in their Git `main` checkouts. Until published, depend directly on the fine-grained subcrates listed in the [Package Index](/docs/0.1-alpha/crates/package-index/).
 {{< /callout >}}
 
 ### `sakuya` *(planned, `default = []`)*

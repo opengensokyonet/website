@@ -4,9 +4,21 @@ linkTitle: "Protocol Guides"
 weight: 40
 sidebar:
   open: true
+aliases:
+  - /docs/guides/
+params:
+  docsCrates:
+    - kasen
+    - sakuya
+    - yukari
+    - iku
+    - kyouko
+    - kosuzu
+    - hatate
+    - mystia
 ---
 
-These guides walk through integrating each protocol layer in the Open Gensokyo Network stack—covering dependencies, task ownership, connection lifecycles, failure handling, and extension boundaries. For package catalogs, Cargo feature flags, and `no_std` support matrices, see the [Crate Reference](/docs/crates/package-index/). For shared borrow-lending, codec, buffer, and driver primitives, see [Nitori Foundations](/docs/nitori/).
+These guides walk through integrating each protocol layer in the Open Gensokyo Network stack—covering dependencies, task ownership, connection lifecycles, failure handling, and extension boundaries. For package catalogs, Cargo feature flags, and `no_std` support matrices, see the [Crate Reference](/docs/0.1-alpha/crates/package-index/). For shared borrow-lending, codec, buffer, and driver primitives, see [Nitori Foundations](/docs/0.1-alpha/nitori/).
 
 ## Installation channels
 
@@ -20,11 +32,11 @@ Protocol crates in this stack currently sit across three distinct distribution c
 
 | Guide | Primary repositories | What you build | Availability |
 | --- | --- | --- | --- |
-| [TLS 1.3](/docs/guides/tls/) | `kasen` | Authenticated TLS 1.3 record streams with OS or custom trust, HTTP/1.1 & HTTP/2 handoff, and QUIC-TLS integration. | Subcrates on Git `main`; `kasen 0.1.0-alpha.1` umbrella upcoming |
-| [QUIC Transport](/docs/guides/quic/) | `sakuya` | Local v1 and v1-to-v2 compatible negotiation loopback transfer, endpoint/admission wiring, streams, datagrams, and per-path recovery. | Subcrates on Git `main`; `sakuya 0.1.0-alpha.1` umbrella planned |
-| [NAT Traversal](/docs/guides/nat-traversal/) | `yukari` | Multipath QUIC UDP hole punching with QAD external address discovery and verified fallback to a retained forwarder path. | Subcrates on Git `main`; `yukari 0.1.0-alpha.1` umbrella planned |
-| [HTTP & WebTransport](/docs/guides/http-and-webtransport/) | `iku`, `kyouko`, `kosuzu`, `hatate` | Shared HTTP semantics and capsules, persistent HTTP/1.1, multiplexed HTTP/2 with HPACK, HTTP/3 with QPACK, and WebTransport sessions. | Subcrates on Git `main`; `iku`/`kyouko`/`kosuzu` `0.1.0-alpha.1` upcoming, `hatate` planned |
-| [Media over QUIC](/docs/guides/media-over-quic/) | `mystia` | Bidirectional MOQT `draft-23` session over in-memory transport with subgroups, datagrams, independent `PUBLISH_NAMESPACE` offers, and window backpressure. | Subcrates on Git `main`; `mystia 0.1.0-alpha.1` umbrella upcoming (Raw QUIC & WT adapters planned) |
+| [TLS 1.3](/docs/0.1-alpha/guides/tls/) | `kasen` | Authenticated TLS 1.3 record streams with OS or custom trust, HTTP/1.1 & HTTP/2 handoff, and QUIC-TLS integration. | Subcrates on Git `main`; `kasen 0.1.0-alpha.1` umbrella upcoming |
+| [QUIC Transport](/docs/0.1-alpha/guides/quic/) | `sakuya` | Local v1 and v1-to-v2 compatible negotiation loopback transfer, endpoint/admission wiring, streams, datagrams, and per-path recovery. | Subcrates on Git `main`; `sakuya 0.1.0-alpha.1` umbrella planned |
+| [NAT Traversal](/docs/0.1-alpha/guides/nat-traversal/) | `yukari` | Multipath QUIC UDP hole punching with QAD external address discovery and verified fallback to a retained forwarder path. | Subcrates on Git `main`; `yukari 0.1.0-alpha.1` umbrella planned |
+| [HTTP & WebTransport](/docs/0.1-alpha/guides/http-and-webtransport/) | `iku`, `kyouko`, `kosuzu`, `hatate` | Shared HTTP semantics and capsules, persistent HTTP/1.1, multiplexed HTTP/2 with HPACK, HTTP/3 with QPACK, and WebTransport sessions. | Subcrates on Git `main`; `iku`/`kyouko`/`kosuzu` `0.1.0-alpha.1` upcoming, `hatate` planned |
+| [Media over QUIC](/docs/0.1-alpha/guides/media-over-quic/) | `mystia` | Bidirectional MOQT `draft-23` session over in-memory transport with subgroups, datagrams, independent `PUBLISH_NAMESPACE` offers, and window backpressure. | Subcrates on Git `main`; `mystia 0.1.0-alpha.1` umbrella upcoming (Raw QUIC & WT adapters planned) |
 
 {{< cards >}}
   {{< card link="tls" title="TLS 1.3 (kasen)" subtitle="Separate record-stream and QUIC-TLS profiles, certificate verification, ALPN handoff, and post-handshake lifecycle." >}}

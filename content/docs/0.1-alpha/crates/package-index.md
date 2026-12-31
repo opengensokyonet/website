@@ -3,6 +3,22 @@ title: Package Index
 linkTitle: Package Index
 weight: 10
 toc: true
+aliases:
+  - /docs/crates/package-index/
+params:
+  docsCrates:
+    - nitori
+    - nitori_snafu
+    - nitori_snafu_derive
+    - sakuya_var_int
+    - kasen
+    - iku
+    - kyouko
+    - kosuzu
+    - mystia
+    - sakuya
+    - hatate
+    - yukari
 ---
 
 Complete inventory of every package across all ten Open Gensokyo Network repositories. Counts explicitly separate three distinct numbers that do not need to match: **workspace members on Git `main`**, **planned crates.io packages**, and **umbrella re-exported modules**.

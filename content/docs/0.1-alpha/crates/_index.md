@@ -4,12 +4,28 @@ linkTitle: Crate Reference
 weight: 50
 sidebar:
   open: true
+aliases:
+  - /docs/crates/
+params:
+  docsCrates:
+    - nitori
+    - nitori_snafu
+    - nitori_snafu_derive
+    - sakuya_var_int
+    - kasen
+    - iku
+    - kyouko
+    - kosuzu
+    - mystia
+    - sakuya
+    - hatate
+    - yukari
 ---
 
 This section is a concise lookup reference for packages, Cargo feature flags, and verified `no_std`/platform targets across all ten Open Gensokyo Network repositories.
 
-- Looking for **end-to-end protocol walkthroughs and connection lifecycles**? See [Protocol Guides](/docs/guides/).
-- Looking for **foundational borrowing, codec, TLV, driver, buffer, and crypto guides**? See [Nitori Foundations](/docs/nitori/).
+- Looking for **end-to-end protocol walkthroughs and connection lifecycles**? See [Protocol Guides](/docs/0.1-alpha/guides/).
+- Looking for **foundational borrowing, codec, TLV, driver, buffer, and crypto guides**? See [Nitori Foundations](/docs/0.1-alpha/nitori/).
 
 {{< cards >}}
   {{< card link="package-index" title="Package Index" subtitle="Complete inventory of every umbrella crate and fine-grained subcrate across all ten repositories with current release status." >}}
@@ -19,6 +35,6 @@ This section is a concise lookup reference for packages, Cargo feature flags, an
 
 ## Conventions across repositories
 
-- **Umbrella vs. subcrates:** See [Architecture & Crate Granularity](/docs/architecture/#4-umbrella-crates-vs-fine-grained-subcrates) for guidance on choosing between an umbrella crate and a direct subcrate dependency.
+- **Umbrella vs. subcrates:** See [Architecture & Crate Granularity](/docs/0.1-alpha/architecture/#4-umbrella-crates-vs-fine-grained-subcrates) for guidance on choosing between an umbrella crate and a direct subcrate dependency.
 - **API documentation:** Run `cargo doc --workspace --no-deps --open` inside any repository checkout, or browse `https://docs.rs/<crate-name>` for published crates (`nitori_snafu`, `nitori_snafu_derive`, and `nitori*` `0.1.0-alpha.2`).
 - **Licensing:** Software and code examples are dual-licensed under `Apache-2.0 OR MIT`. Explanatory documentation is licensed under `CC BY 4.0`.

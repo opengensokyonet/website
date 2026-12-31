@@ -3,6 +3,12 @@ title: "Calls & I/O (nitori_call, nitori_io)"
 linkTitle: Calls & I/O
 weight: 10
 toc: true
+aliases:
+  - /docs/nitori/calls-and-io/
+params:
+  docsCrates:
+    - nitori
+    - nitori_snafu
 ---
 
 `nitori_call` and `nitori_io` form the borrowing and I/O layer shared across the stack. Together they let one async parser or writer run unchanged over a stack byte slice, a mutex-guarded stream, a Tokio socket adapter, or a single-owner connection driver.
@@ -410,5 +416,5 @@ fn main() {
 ```
 
 {{< callout type="info" >}}
-**Scope of `ReadLimit`:** `ReadLimit` enforces an **upper bound equal to the declared quota**. It does not verify that the declared length matches the actual record, nor does it discard leftover bytes if a child parser returns early (for instance if a record declares length `5` and `read_word` consumes only `2` bytes, `3` unread payload bytes remain in `input`). To reject trailing bytes or skip unread bytes cleanly back to the next frame boundary, use [`BoundedPayload::decode_to_end` and `BoundedPayload::finish`](/docs/nitori/codecs-and-tlv/#4-bounded-payloads-boundedpayload) in `nitori_codec`.
+**Scope of `ReadLimit`:** `ReadLimit` enforces an **upper bound equal to the declared quota**. It does not verify that the declared length matches the actual record, nor does it discard leftover bytes if a child parser returns early (for instance if a record declares length `5` and `read_word` consumes only `2` bytes, `3` unread payload bytes remain in `input`). To reject trailing bytes or skip unread bytes cleanly back to the next frame boundary, use [`BoundedPayload::decode_to_end` and `BoundedPayload::finish`](/docs/0.1-alpha/nitori/codecs-and-tlv/#4-bounded-payloads-boundedpayload) in `nitori_codec`.
 {{< /callout >}}

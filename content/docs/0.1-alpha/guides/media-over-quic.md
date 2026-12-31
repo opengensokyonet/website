@@ -5,6 +5,12 @@ weight: 50
 toc: true
 aliases:
   - /docs/crates/media-over-quic/
+  - /docs/guides/media-over-quic/
+params:
+  docsCrates:
+    - mystia
+    - nitori
+    - nitori_snafu
 ---
 
 ## What you will build
@@ -347,9 +353,9 @@ When configuring a transport beneath `mystia_session`, connection-level flow con
 
 ## Reference
 
-- **Crate catalog & features**: [Package Index](/docs/crates/package-index/), [Feature Matrix](/docs/crates/feature-matrix/), [Platform & `no_std` Support](/docs/crates/platform-and-no-std/)
-- **Shared primitives**: [Nitori Foundations](/docs/nitori/)
-- **Related protocol guides**: [QUIC Transport (`sakuya`)](/docs/guides/quic/), [HTTP & WebTransport (`hatate`)](/docs/guides/http-and-webtransport/)
+- **Crate catalog & features**: [Package Index](/docs/0.1-alpha/crates/package-index/), [Feature Matrix](/docs/0.1-alpha/crates/feature-matrix/), [Platform & `no_std` Support](/docs/0.1-alpha/crates/platform-and-no-std/)
+- **Shared primitives**: [Nitori Foundations](/docs/0.1-alpha/nitori/)
+- **Related protocol guides**: [QUIC Transport (`sakuya`)](/docs/0.1-alpha/guides/quic/), [HTTP & WebTransport (`hatate`)](/docs/0.1-alpha/guides/http-and-webtransport/)
 - **Repository source files**:
   - [`mystia/crates/mystia_session/src/lib.rs`](https://github.com/opengensokyonet/mystia/blob/main/crates/mystia_session/src/lib.rs) — session contract, window bounds, and `Session::new`
   - [`mystia/crates/mystia_session/src/request/handle.rs`](https://github.com/opengensokyonet/mystia/blob/main/crates/mystia_session/src/request/handle.rs) — `subscribe`, `publish`, `publish_namespace`, and `Drop` cancellation

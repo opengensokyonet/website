@@ -1,0 +1,19 @@
+{{- $latest := hugo.Data.docs_versions.latest -}}
+{{- $targetRel := printf "/docs/%s/" $latest -}}
+{{- $targetAbs := $targetRel | absURL -}}
+<!DOCTYPE html>
+<html lang="{{ site.Language.Locale | default site.Language.Lang | default "en" }}">
+  <head>
+    <meta charset="utf-8" />
+    <title>Redirecting to {{ $targetRel }}</title>
+    <link rel="canonical" href="{{ $targetAbs }}" />
+    <meta name="robots" content="noindex" />
+    <meta http-equiv="refresh" content="0; url={{ $targetRel }}" />
+    <script>
+      window.location.replace({{ $targetRel | jsonify | safeJS }} + window.location.search + window.location.hash);
+    </script>
+  </head>
+  <body>
+    <p>Redirecting to the latest documentation (<a href="{{ $targetRel }}">{{ $targetRel }}</a>)…</p>
+  </body>
+</html>

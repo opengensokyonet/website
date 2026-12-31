@@ -5,6 +5,12 @@ weight: 20
 toc: true
 aliases:
   - /docs/crates/quic/
+  - /docs/guides/quic/
+params:
+  docsCrates:
+    - sakuya
+    - kasen
+    - nitori
 ---
 
 ## What you will build
@@ -462,15 +468,15 @@ sequenceDiagram
 | Multipath QUIC ([RFC 10069](https://www.rfc-editor.org/rfc/rfc10069)) | `sakuya_wire_multipath`, `sakuya_packet_protection_multipath`, `sakuya_connection_multipath` | Off | Path budget (`initial_max_path_id`) in `MultipathConnectionArgs` |
 | Address Discovery (`OBSERVED_ADDRESS`) | `sakuya_wire_address_discovery`, `sakuya_connection_address_discovery` | Off | `AddressDiscovery` in `AddressDiscoveryConnectionArgs` |
 
-- **Interoperability vs. spec status**: Core QUIC v1, v2 compatible negotiation, Retry, key updates, ECN, IPv6, and connection migration (`rebind-port`, `rebind-addr`, `connectionmigration`) are exercised by the 21 default scenarios in the [QUIC Interop Runner](/docs/interop-and-verification/). `DATAGRAM` (RFC 9221) and `RESET_STREAM_AT` are verified separately by the dedicated extension interop suite against `quic-go` ([`sakuya/verification/interop/`](https://github.com/opengensokyonet/sakuya/tree/main/verification/interop)). `grease_quic_bit`, Multipath QUIC, and Address Discovery are verified by `sakuya` (and [`yukari`](/docs/guides/nat-traversal/) for Multipath + Address Discovery) integration tests.
+- **Interoperability vs. spec status**: Core QUIC v1, v2 compatible negotiation, Retry, key updates, ECN, IPv6, and connection migration (`rebind-port`, `rebind-addr`, `connectionmigration`) are exercised by the 21 default scenarios in the [QUIC Interop Runner](/docs/0.1-alpha/interop-and-verification/). `DATAGRAM` (RFC 9221) and `RESET_STREAM_AT` are verified separately by the dedicated extension interop suite against `quic-go` ([`sakuya/verification/interop/`](https://github.com/opengensokyonet/sakuya/tree/main/verification/interop)). `grease_quic_bit`, Multipath QUIC, and Address Discovery are verified by `sakuya` (and [`yukari`](/docs/0.1-alpha/guides/nat-traversal/) for Multipath + Address Discovery) integration tests.
 - **`no_std` boundary**: `sakuya_var_int` is verified on `x86_64-unknown-none`. Several connection subcrates declare `#![no_std]`, while the full UDP endpoint stack (`sakuya_udp_tokio`, `sakuya_sync_std`, `sakuya_interop`) requires `std`.
 
 ## Reference
 
-- **Crate catalog & features**: [Package Index](/docs/crates/package-index/), [Feature Matrix](/docs/crates/feature-matrix/), [Platform & `no_std` Support](/docs/crates/platform-and-no-std/)
-- **Shared primitives**: [Nitori Foundations](/docs/nitori/)
-- **Related protocol guides**: [TLS 1.3 (`kasen`)](/docs/guides/tls/), [NAT Traversal (`yukari`)](/docs/guides/nat-traversal/), [HTTP & WebTransport (`hatate`)](/docs/guides/http-and-webtransport/)
-- **Verification**: [Interoperability & Verification](/docs/interop-and-verification/)
+- **Crate catalog & features**: [Package Index](/docs/0.1-alpha/crates/package-index/), [Feature Matrix](/docs/0.1-alpha/crates/feature-matrix/), [Platform & `no_std` Support](/docs/0.1-alpha/crates/platform-and-no-std/)
+- **Shared primitives**: [Nitori Foundations](/docs/0.1-alpha/nitori/)
+- **Related protocol guides**: [TLS 1.3 (`kasen`)](/docs/0.1-alpha/guides/tls/), [NAT Traversal (`yukari`)](/docs/0.1-alpha/guides/nat-traversal/), [HTTP & WebTransport (`hatate`)](/docs/0.1-alpha/guides/http-and-webtransport/)
+- **Verification**: [Interoperability & Verification](/docs/0.1-alpha/interop-and-verification/)
 - **Repository source files**:
   - [`sakuya/crates/sakuya_interop/src/loopback.rs`](https://github.com/opengensokyonet/sakuya/blob/main/crates/sakuya_interop/src/loopback.rs) — runnable v1 & v1→v2 loopback file transfer
   - [`sakuya/crates/sakuya_interop/src/composition.rs`](https://github.com/opengensokyonet/sakuya/blob/main/crates/sakuya_interop/src/composition.rs) & [`composition/v2.rs`](https://github.com/opengensokyonet/sakuya/blob/main/crates/sakuya_interop/src/composition/v2.rs) — static compositions and full v2 setup

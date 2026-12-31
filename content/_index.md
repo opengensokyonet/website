@@ -16,8 +16,8 @@ layout: hextra-home
 </div>
 
 <div class="hx:mb-12 hx:flex hx:flex-wrap hx:gap-4">
-{{< hextra/hero-button text="Getting started" link="docs/getting-started" >}}
-{{< hextra/hero-button text="Developer docs" link="docs" >}}
+{{< hextra/hero-button text="Getting started" link="docs/0.1-alpha/getting-started" >}}
+{{< hextra/hero-button text="Developer docs" link="docs/0.1-alpha" >}}
 {{< hextra/hero-button text="About the project" link="about" >}}
 </div>
 
@@ -48,7 +48,7 @@ Open Gensokyo Network is under active development. The Rust protocol stack is in
 - **Experimental integrations:** NAT traversal and hole punching over Multipath QUIC ([yukari](https://github.com/opengensokyonet/yukari), Git `main`) requires static Multipath + Yukari connection composition and external address-discovery/probing drivers; Media over QUIC (`mystia`) currently ships an in-memory transport, with Raw QUIC (`sakuya`) and WebTransport (`hatate`) transport adapters planned.
 - **Protocol design:** Self-certifying service identity and higher-level privacy protocols built on top of this stack are still being designed and are not yet implemented in the Rust crates.
 
-Start with [Getting Started](/docs/getting-started/), browse the [Developer Documentation](/docs/), or inspect daily [QUIC Interop Results](https://opengensokyo.net/interop/).
+Start with [Getting Started](/docs/0.1-alpha/getting-started/), browse the [Developer Documentation](/docs/0.1-alpha/), or inspect daily [QUIC Interop Results](https://opengensokyo.net/interop/).
 
 ## Latest from the blog
 

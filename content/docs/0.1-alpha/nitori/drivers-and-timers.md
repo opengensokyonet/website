@@ -3,6 +3,11 @@ title: "Drivers & Timers (nitori_driver, nitori_driver_timer)"
 linkTitle: Drivers & Timers
 weight: 30
 toc: true
+aliases:
+  - /docs/nitori/drivers-and-timers/
+params:
+  docsCrates:
+    - nitori
 ---
 
 Multiplexed connections—QUIC, HTTP/2, HTTP/3, WebTransport, and MOQT—maintain a dynamic hierarchy of state (connection root, handshake/established phases, paths, streams, timers, and negotiated extensions) accessed by multiple concurrent async loops.

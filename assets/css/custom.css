@@ -1,0 +1,291 @@
+/* Documentation version switcher & metadata bar (Hextra light/dark aligned) */
+
+.ogn-version-switcher {
+  margin-bottom: 0.75rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  background-color: rgba(15, 23, 42, 0.025);
+}
+
+.dark .ogn-version-switcher {
+  border-color: rgba(255, 255, 255, 0.1);
+  background-color: rgba(255, 255, 255, 0.04);
+}
+
+.ogn-version-switcher-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.375rem;
+}
+
+.ogn-version-switcher-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #4b5563;
+}
+
+.dark .ogn-version-switcher-label {
+  color: #9ca3af;
+}
+
+.ogn-version-select-wrap {
+  position: relative;
+}
+
+.ogn-version-select {
+  width: 100%;
+  appearance: none;
+  -webkit-appearance: none;
+  border-radius: 0.375rem;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  background-color: #ffffff;
+  color: #111827;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.4;
+  padding: 0.35rem 1.75rem 0.35rem 0.55rem;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.ogn-version-select:disabled {
+  cursor: default;
+  padding-right: 0.55rem;
+  opacity: 0.95;
+}
+
+.ogn-version-select:not(:disabled):hover {
+  border-color: rgba(15, 23, 42, 0.3);
+}
+
+.dark .ogn-version-select {
+  border-color: rgba(255, 255, 255, 0.14);
+  background-color: #171717;
+  color: #f3f4f6;
+}
+
+.dark .ogn-version-select:not(:disabled):hover {
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.ogn-version-select-chevron {
+  position: absolute;
+  right: 0.5rem;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 1rem;
+  height: 1rem;
+  pointer-events: none;
+  color: #6b7280;
+}
+
+.dark .ogn-version-select-chevron {
+  color: #9ca3af;
+}
+
+/* Status badges */
+.ogn-version-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9999px;
+  padding: 0.08rem 0.45rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.ogn-version-badge--preview {
+  background-color: rgba(0, 118, 255, 0.1);
+  color: #0058bd;
+}
+
+.dark .ogn-version-badge--preview {
+  background-color: rgba(56, 189, 248, 0.16);
+  color: #7dd3fc;
+}
+
+.ogn-version-badge--stable {
+  background-color: rgba(16, 185, 129, 0.12);
+  color: #047857;
+}
+
+.dark .ogn-version-badge--stable {
+  background-color: rgba(52, 211, 153, 0.16);
+  color: #6ee7b7;
+}
+
+.ogn-version-badge--archived {
+  background-color: rgba(245, 158, 11, 0.16);
+  color: #b45309;
+}
+
+.dark .ogn-version-badge--archived {
+  background-color: rgba(251, 191, 36, 0.18);
+  color: #fcd34d;
+}
+
+/* Archived documentation warning banner */
+.ogn-archive-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.75rem;
+  padding: 0.65rem 0.9rem;
+  border-radius: 0.5rem;
+  border: 1px solid rgba(217, 119, 6, 0.35);
+  background-color: rgba(254, 243, 199, 0.65);
+  color: #92400e;
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.dark .ogn-archive-banner {
+  border-color: rgba(251, 191, 36, 0.35);
+  background-color: rgba(120, 53, 15, 0.32);
+  color: #fde68a;
+}
+
+.content a.ogn-archive-banner-link {
+  font-weight: 600;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+}
+
+/* Page header version & crate metadata strip */
+.ogn-docs-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 0.5rem;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  background-color: rgba(15, 23, 42, 0.025);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: #4b5563;
+}
+
+.dark .ogn-docs-meta {
+  border-color: rgba(255, 255, 255, 0.1);
+  background-color: rgba(255, 255, 255, 0.04);
+  color: #a3a3a3;
+}
+
+.ogn-docs-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+}
+
+.ogn-docs-meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.ogn-docs-meta-title {
+  font-weight: 600;
+  color: #111827;
+}
+
+.dark .ogn-docs-meta-title {
+  color: #f3f4f6;
+}
+
+.ogn-docs-meta-sep {
+  opacity: 0.5;
+  user-select: none;
+}
+
+.content code.ogn-meta-code {
+  border: none;
+  background-color: rgba(15, 23, 42, 0.06);
+  color: inherit;
+  padding: 0.05rem 0.35rem;
+  border-radius: 0.25rem;
+  font-size: 0.75rem;
+}
+
+.dark .content code.ogn-meta-code {
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+.ogn-docs-meta-crates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding-top: 0.4rem;
+  border-top: 1px solid rgba(15, 23, 42, 0.07);
+}
+
+.dark .ogn-docs-meta-crates {
+  border-top-color: rgba(255, 255, 255, 0.08);
+}
+
+.content a.ogn-crate-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.15rem 0.45rem;
+  border-radius: 0.375rem;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  background-color: #ffffff;
+  color: #1f2937;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  text-decoration: none;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.content a.ogn-crate-pill:hover {
+  border-color: rgba(0, 118, 255, 0.45);
+  background-color: rgba(0, 118, 255, 0.04);
+}
+
+.dark .content a.ogn-crate-pill {
+  border-color: rgba(255, 255, 255, 0.12);
+  background-color: rgba(255, 255, 255, 0.05);
+  color: #e5e7eb;
+}
+
+.dark .content a.ogn-crate-pill:hover {
+  border-color: rgba(56, 189, 248, 0.5);
+  background-color: rgba(56, 189, 248, 0.1);
+}
+
+.ogn-crate-name {
+  font-weight: 500;
+}
+
+.content a.ogn-crate-pill code.ogn-crate-ver {
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-size: 0.7rem;
+  color: #4b5563;
+}
+
+.dark .content a.ogn-crate-pill code.ogn-crate-ver {
+  color: #9ca3af;
+}
+
+@media (prefers-contrast: more) {
+  .ogn-version-switcher,
+  .ogn-docs-meta,
+  .ogn-version-select,
+  .content a.ogn-crate-pill {
+    border-color: currentColor;
+  }
+}

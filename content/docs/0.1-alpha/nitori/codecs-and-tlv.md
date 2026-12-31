@@ -3,6 +3,13 @@ title: "Codecs & TLV (nitori_codec, nitori_tlv)"
 linkTitle: Codecs & TLV
 weight: 20
 toc: true
+aliases:
+  - /docs/nitori/codecs-and-tlv/
+params:
+  docsCrates:
+    - nitori
+    - sakuya_var_int
+    - iku
 ---
 
 `nitori_codec` and `nitori_tlv` build structured wire encoding and decoding directly on `nitori_io`. They solve five problems that recur across QUIC, HTTP/3, Capsules, and MOQT:

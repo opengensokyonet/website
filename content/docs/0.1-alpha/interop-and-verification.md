@@ -3,6 +3,15 @@ title: Interoperability & Verification
 linkTitle: Interop & Verification
 weight: 60
 toc: true
+aliases:
+  - /docs/interop-and-verification/
+params:
+  docsCrates:
+    - sakuya
+    - hatate
+    - kasen
+    - yukari
+    - nitori
 ---
 
 Every repository in the Open Gensokyo Network stack ships publicly reproducible verification suites—ranging from fast in-memory loopback tests to Docker-based network-simulator runs, fuzzing corpora, and Loom/Shuttle concurrency models. All commands below run from a clean public checkout of the respective repository.

@@ -5,8 +5,13 @@ weight: 30
 toc: true
 aliases:
   - /docs/nitori-model/
+  - /docs/nitori/
 sidebar:
   open: true
+params:
+  docsCrates:
+    - nitori
+    - nitori_snafu
 ---
 
 `nitori` (`0.1.0-alpha.2` on crates.io, 22 crates total including the umbrella) and `nitori_snafu` (`0.1.0-alpha.2`) provide the shared runtime-independent building blocks used across TLS 1.3, QUIC, HTTP/1.1–3, WebTransport, NAT traversal, and MOQT.

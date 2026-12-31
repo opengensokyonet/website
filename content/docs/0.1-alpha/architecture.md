@@ -3,6 +3,20 @@ title: Architecture & Crate Granularity
 linkTitle: Architecture
 weight: 20
 toc: true
+aliases:
+  - /docs/architecture/
+params:
+  docsCrates:
+    - nitori
+    - nitori_snafu
+    - kasen
+    - iku
+    - kyouko
+    - kosuzu
+    - sakuya
+    - hatate
+    - yukari
+    - mystia
 ---
 
 The Open Gensokyo Network stack is organized into ten independent repositories and fine-grained Rust crates. Each layer defines explicit trait boundaries so applications can adopt individual codecs, transport components, or the full stack without pulling in unrelated runtimes, OS bindings, or cryptographic backends.
@@ -74,13 +88,13 @@ Every protocol repository builds on `nitori`. Rather than treating `nitori` as o
 | **3. State trees & scheduling** | `nitori_driver`, `nitori_driver_macros`, `nitori_driver_timer` | How do concurrent protocol loops and modular extension crates share one connection state tree and coordinate structural edits, priorities, and timers without re-entrancy hazards? |
 | **4. Storage & host capabilities** | `nitori_buffer`, `nitori_bytes`, `nitori_crypto`, `nitori_clock`, `nitori_runtime`, `nitori_sync`, `nitori_hetero`, `nitori_id`, `nitori_iter` | Where are received bytes stored and bounded, how are clocks, tasks, locks, and crypto backends injected, and how are parts composed statically? |
 
-See the **[Nitori Foundations](/docs/nitori/)** section for full contracts and runnable examples across all four pillars.
+See the **[Nitori Foundations](/docs/0.1-alpha/nitori/)** section for full contracts and runnable examples across all four pillars.
 
 ### Separation of `no_std` protocol cores and host adapters
 
 Protocol wire formats, parsers, and state machines target `no_std` (with `alloc`, or `core` alone for crates such as `nitori_clock`, `nitori_hetero`, `nitori_iter`, `nitori_runtime` with `default-features = false`, and `nitori_id` with target atomics). OS sockets (`sakuya_udp_tokio`, `sakuya_udp_macos`, `sakuya_udp_windows`), Tokio timers and task spawning (`nitori_clock_tokio`, `nitori_runtime_tokio`), platform certificate stores (`kasen_platform_verifier`), and cryptographic backends (`nitori_crypto_ring`, `nitori_crypto_aws_lc`) live in separate `std` adapter crates.
 
-Because declaring `#![no_std]` in one crate does not guarantee that its entire dependency graph builds on a bare-metal target, see [Platform & `no_std` Support](/docs/crates/platform-and-no-std/) for the exact per-repository CI verification table.
+Because declaring `#![no_std]` in one crate does not guarantee that its entire dependency graph builds on a bare-metal target, see [Platform & `no_std` Support](/docs/0.1-alpha/crates/platform-and-no-std/) for the exact per-repository CI verification table.
 
 ---
 
@@ -90,7 +104,7 @@ Each of the nine protocol repositories pairs fine-grained subcrates (`<repo>_*`)
 
 - **Empty defaults (`default = []`):**
   - **`nitori`** (`0.1.0-alpha.2`, published on crates.io) enables zero modules by default so consumers pull only the primitives or bundles they explicitly select (`features = ["io", "codec"]`, `core`, `tokio`, `aws-lc`, `ring`, `full`).
-  - **`sakuya`**, **`hatate`**, and **`yukari`** define empty defaults (`default = []`) in their planned umbrella contract (umbrella manifests are not yet landed on `main`; see [Feature Matrix](/docs/crates/feature-matrix/)).
+  - **`sakuya`**, **`hatate`**, and **`yukari`** define empty defaults (`default = []`) in their planned umbrella contract (umbrella manifests are not yet landed on `main`; see [Feature Matrix](/docs/0.1-alpha/crates/feature-matrix/)).
 - **Core protocol modules enabled by default (`0.1.0-alpha.1` pre-release):**
   - **`kasen`**: `std`, `handshake`, `record` (`platform-verifier` is opt-in).
   - **`iku`**: `uri`, `semantics`, `pseudo-headers`, `field-coding`, `structured-fields` (`extended-connect`, `capsule`, `web-transport` are opt-in).
@@ -98,7 +112,7 @@ Each of the nine protocol repositories pairs fine-grained subcrates (`<repo>_*`)
   - **`kosuzu`**: `wire`, `hpack`, `connection` (`std` is opt-in).
   - **`mystia`**: `wire`, `transport`, `session` (`std` and `transport-memory` are opt-in).
 
-See the complete **[Feature Matrix](/docs/crates/feature-matrix/)** for every umbrella feature and bundle.
+See the complete **[Feature Matrix](/docs/0.1-alpha/crates/feature-matrix/)** for every umbrella feature and bundle.
 
 ### When to choose each form
 

@@ -1,0 +1,68 @@
+{{- $data := hugo.Data.docs_versions -}}
+{{- $ver := .Params.docsVersion | default "" -}}
+{{- if and $data $ver -}}
+  {{- $latest := $data.latest -}}
+  {{- $meta := false -}}
+  {{- range $data.versions -}}
+    {{- if eq .id $ver -}}
+      {{- $meta = . -}}
+    {{- end -}}
+  {{- end -}}
+
+  {{- if and $latest (ne $ver $latest) -}}
+    {{- $prefix := printf "/docs/%s/" $ver -}}
+    {{- $subpath := strings.TrimPrefix $prefix .RelPermalink -}}
+    {{- $latestURL := printf "/docs/%s/" $latest -}}
+    {{- if ne $subpath "" -}}
+      {{- $candidate := printf "/docs/%s/%s" $latest (strings.TrimSuffix "/" $subpath) -}}
+      {{- with site.GetPage $candidate -}}
+        {{- $latestURL = .RelPermalink -}}
+      {{- end -}}
+    {{- end -}}
+    <div class="ogn-archive-banner" role="note" aria-label="Archived documentation notice">
+      <span>You are viewing archived documentation for <strong>{{ $ver }}</strong>.</span>
+      <a class="ogn-archive-banner-link" href="{{ $latestURL }}">View latest ({{ $latest }}) →</a>
+    </div>
+  {{- end -}}
+
+  {{- with $meta -}}
+    {{- $status := .status | default "preview" -}}
+    <div class="ogn-docs-meta" aria-label="Documentation version metadata">
+      <div class="ogn-docs-meta-row">
+        <span class="ogn-docs-meta-item">
+          <strong class="ogn-docs-meta-title">Docs {{ .label }}</strong>
+          {{- with .status_label -}}
+            <span class="ogn-version-badge ogn-version-badge--{{ $status }}">{{ . }}</span>
+          {{- end -}}
+        </span>
+        {{- with .verified_date -}}
+          <span class="ogn-docs-meta-sep" aria-hidden="true">·</span>
+          <span class="ogn-docs-meta-item">Verified <time datetime="{{ . }}">{{ . }}</time></span>
+        {{- end -}}
+        {{- with .toolchain -}}
+          <span class="ogn-docs-meta-sep" aria-hidden="true">·</span>
+          <span class="ogn-docs-meta-item">Toolchain <code class="ogn-meta-code">{{ . }}</code></span>
+        {{- end -}}
+      </div>
+      {{- $pageCrates := $.Params.docsCrates -}}
+      {{- if and $pageCrates .crates -}}
+        <div class="ogn-docs-meta-crates">
+          {{- range $key := $pageCrates -}}
+            {{- with index $meta.crates $key -}}
+              <a
+                class="ogn-crate-pill"
+                href="{{ .url }}"
+                target="_blank"
+                rel="noreferrer"
+                title="{{ $key }} {{ .version }} — {{ .source }}"
+              >
+                <span class="ogn-crate-name">{{ $key }}</span>
+                <code class="ogn-crate-ver">{{ .version }}</code>
+              </a>
+            {{- end -}}
+          {{- end -}}
+        </div>
+      {{- end -}}
+    </div>
+  {{- end -}}
+{{- end -}}

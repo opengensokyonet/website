@@ -50,7 +50,7 @@ Services identified only by a domain name continue to use ordinary X.509 certifi
 
 ## Where to go next
 
-- [Developer Documentation](/docs/) for quickstart instructions, protocol guides, architecture, and crate reference.
+- [Developer Documentation](/docs/0.1-alpha/) for quickstart instructions, protocol guides, architecture, and crate reference.
 - [QUIC Interop Results](https://opengensokyo.net/interop/) for daily runs of `sakuya` against other QUIC implementations.
 - [Blog](/blog/) for design write-ups and engineering notes.
 - [GitHub](https://github.com/opengensokyonet) for source code, issues, and examples.

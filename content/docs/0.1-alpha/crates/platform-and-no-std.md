@@ -3,6 +3,20 @@ title: "Platform, Toolchain & no_std Support"
 linkTitle: Platform & no_std
 weight: 30
 toc: true
+aliases:
+  - /docs/crates/platform-and-no-std/
+params:
+  docsCrates:
+    - nitori
+    - nitori_snafu
+    - kasen
+    - sakuya
+    - iku
+    - kyouko
+    - kosuzu
+    - hatate
+    - yukari
+    - mystia
 ---
 
 Declaring `#![no_std]` in a crate's `src/lib.rs` does not by itself prove that its entire transitive dependency graph compiles on a bare-metal target, nor does avoiding nightly syntax in one leaf crate mean a consumer can compile it on stable Rust. This page separates those five facts empirically across all ten repositories.

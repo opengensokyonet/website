@@ -5,6 +5,16 @@ weight: 40
 toc: true
 aliases:
   - /docs/crates/http-stack/
+  - /docs/guides/http-and-webtransport/
+params:
+  docsCrates:
+    - iku
+    - kyouko
+    - kosuzu
+    - hatate
+    - sakuya
+    - kasen
+    - nitori
 ---
 
 ## What you will build
@@ -778,9 +788,9 @@ async fn run_webtransport_session(
 
 ## Reference
 
-- **Crate catalog & features**: [Package Index](/docs/crates/package-index/), [Feature Matrix](/docs/crates/feature-matrix/), [Platform & `no_std` Support](/docs/crates/platform-and-no-std/)
-- **Shared primitives**: [Nitori Foundations](/docs/nitori/)
-- **Related protocol guides**: [TLS 1.3 (`kasen`)](/docs/guides/tls/), [QUIC Transport (`sakuya`)](/docs/guides/quic/)
+- **Crate catalog & features**: [Package Index](/docs/0.1-alpha/crates/package-index/), [Feature Matrix](/docs/0.1-alpha/crates/feature-matrix/), [Platform & `no_std` Support](/docs/0.1-alpha/crates/platform-and-no-std/)
+- **Shared primitives**: [Nitori Foundations](/docs/0.1-alpha/nitori/)
+- **Related protocol guides**: [TLS 1.3 (`kasen`)](/docs/0.1-alpha/guides/tls/), [QUIC Transport (`sakuya`)](/docs/0.1-alpha/guides/quic/)
 - **Repository source files**:
   - [`iku/crates/iku_capsule/src/lib.rs`](https://github.com/opengensokyonet/iku/blob/main/crates/iku_capsule/src/lib.rs) — RFC 9297 capsule codecs and width preservation
   - [`kyouko/crates/kyouko_connection/tests/exchanges.rs`](https://github.com/opengensokyonet/kyouko/blob/main/crates/kyouko_connection/tests/exchanges.rs) & [`https.rs`](https://github.com/opengensokyonet/kyouko/blob/main/crates/kyouko_connection/tests/https.rs) — HTTP/1.1 `103`/`100-continue`/trailers and HTTPS/1.1
