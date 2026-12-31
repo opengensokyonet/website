@@ -316,7 +316,7 @@ assert!(lab.net.fates()[fallback_mark..].iter().any(|f| {
 ## Reference
 
 - **Crate catalog & features**: [Package Index](/docs/0.1-alpha/crates/package-index/), [Feature Matrix](/docs/0.1-alpha/crates/feature-matrix/), [Platform & `no_std` Support](/docs/0.1-alpha/crates/platform-and-no-std/)
-- **Related protocol guides**: [QUIC Transport (`sakuya`)](/docs/0.1-alpha/guides/quic/), [HTTP & WebTransport (`hatate`)](/docs/0.1-alpha/guides/http-and-webtransport/)
+- **Related protocol guides**: [QUIC Transport (`sakuya`)](/docs/0.1-alpha/guides/quic/), [HTTP/3 (`hatate`)](/docs/0.1-alpha/guides/http/http3/), [WebTransport (`hatate`)](/docs/0.1-alpha/guides/webtransport/)
 - **Verification**: [Interoperability & Verification](/docs/0.1-alpha/interop-and-verification/)
 - **Repository source files**:
   - [`yukari/crates/yukari_udp_network/src/field.rs`](https://github.com/opengensokyonet/yukari/blob/main/crates/yukari_udp_network/src/field.rs) & [`field/shutdown.rs`](https://github.com/opengensokyonet/yukari/blob/main/crates/yukari_udp_network/src/field/shutdown.rs) — real UDP discovery, `select!` orchestration, and connection-set teardown

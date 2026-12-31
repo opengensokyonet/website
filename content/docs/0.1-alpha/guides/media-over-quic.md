@@ -355,7 +355,7 @@ When configuring a transport beneath `mystia_session`, connection-level flow con
 
 - **Crate catalog & features**: [Package Index](/docs/0.1-alpha/crates/package-index/), [Feature Matrix](/docs/0.1-alpha/crates/feature-matrix/), [Platform & `no_std` Support](/docs/0.1-alpha/crates/platform-and-no-std/)
 - **Shared primitives**: [Nitori Foundations](/docs/0.1-alpha/nitori/)
-- **Related protocol guides**: [QUIC Transport (`sakuya`)](/docs/0.1-alpha/guides/quic/), [HTTP & WebTransport (`hatate`)](/docs/0.1-alpha/guides/http-and-webtransport/)
+- **Related protocol guides**: [QUIC Transport (`sakuya`)](/docs/0.1-alpha/guides/quic/), [WebTransport (`hatate`)](/docs/0.1-alpha/guides/webtransport/)
 - **Repository source files**:
   - [`mystia/crates/mystia_session/src/lib.rs`](https://github.com/opengensokyonet/mystia/blob/main/crates/mystia_session/src/lib.rs) — session contract, window bounds, and `Session::new`
   - [`mystia/crates/mystia_session/src/request/handle.rs`](https://github.com/opengensokyonet/mystia/blob/main/crates/mystia_session/src/request/handle.rs) — `subscribe`, `publish`, `publish_namespace`, and `Drop` cancellation

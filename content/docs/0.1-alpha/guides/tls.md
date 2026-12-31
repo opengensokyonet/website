@@ -506,7 +506,7 @@ app_result?;
 
 - **Crate catalog & features**: [Package Index](/docs/0.1-alpha/crates/package-index/), [Feature Matrix](/docs/0.1-alpha/crates/feature-matrix/), [Platform & `no_std` Support](/docs/0.1-alpha/crates/platform-and-no-std/)
 - **Shared primitives**: [Nitori Foundations](/docs/0.1-alpha/nitori/)
-- **Related protocol guides**: [QUIC Transport (`sakuya`)](/docs/0.1-alpha/guides/quic/), [HTTP & WebTransport](/docs/0.1-alpha/guides/http-and-webtransport/)
+- **Related protocol guides**: [QUIC Transport (`sakuya`)](/docs/0.1-alpha/guides/quic/), [HTTP (`iku`, `kyouko`, `kosuzu`, `hatate`)](/docs/0.1-alpha/guides/http/)
 - **Repository source files**:
   - [`kasen/crates/kasen_record/src/lib.rs`](https://github.com/opengensokyonet/kasen/blob/main/crates/kasen_record/src/lib.rs) — record stream contract, 0-RTT replay boundaries, and limits
   - [`kasen/crates/kasen_record/tests/records/endpoints.rs`](https://github.com/opengensokyonet/kasen/blob/main/crates/kasen_record/tests/records/endpoints.rs) — full client/server record test fixtures

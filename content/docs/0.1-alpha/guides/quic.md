@@ -475,7 +475,7 @@ sequenceDiagram
 
 - **Crate catalog & features**: [Package Index](/docs/0.1-alpha/crates/package-index/), [Feature Matrix](/docs/0.1-alpha/crates/feature-matrix/), [Platform & `no_std` Support](/docs/0.1-alpha/crates/platform-and-no-std/)
 - **Shared primitives**: [Nitori Foundations](/docs/0.1-alpha/nitori/)
-- **Related protocol guides**: [TLS 1.3 (`kasen`)](/docs/0.1-alpha/guides/tls/), [NAT Traversal (`yukari`)](/docs/0.1-alpha/guides/nat-traversal/), [HTTP & WebTransport (`hatate`)](/docs/0.1-alpha/guides/http-and-webtransport/)
+- **Related protocol guides**: [TLS 1.3 (`kasen`)](/docs/0.1-alpha/guides/tls/), [NAT Traversal (`yukari`)](/docs/0.1-alpha/guides/nat-traversal/), [HTTP/3 (`hatate`)](/docs/0.1-alpha/guides/http/http3/), [WebTransport (`hatate`)](/docs/0.1-alpha/guides/webtransport/)
 - **Verification**: [Interoperability & Verification](/docs/0.1-alpha/interop-and-verification/)
 - **Repository source files**:
   - [`sakuya/crates/sakuya_interop/src/loopback.rs`](https://github.com/opengensokyonet/sakuya/blob/main/crates/sakuya_interop/src/loopback.rs) — runnable v1 & v1→v2 loopback file transfer

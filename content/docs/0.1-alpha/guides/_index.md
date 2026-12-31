@@ -35,14 +35,16 @@ Protocol crates in this stack currently sit across three distinct distribution c
 | [TLS 1.3](/docs/0.1-alpha/guides/tls/) | `kasen` | Authenticated TLS 1.3 record streams with OS or custom trust, HTTP/1.1 & HTTP/2 handoff, and QUIC-TLS integration. | Subcrates on Git `main`; `kasen 0.1.0-alpha.1` umbrella upcoming |
 | [QUIC Transport](/docs/0.1-alpha/guides/quic/) | `sakuya` | Local v1 and v1-to-v2 compatible negotiation loopback transfer, endpoint/admission wiring, streams, datagrams, and per-path recovery. | Subcrates on Git `main`; `sakuya 0.1.0-alpha.1` umbrella planned |
 | [NAT Traversal](/docs/0.1-alpha/guides/nat-traversal/) | `yukari` | Multipath QUIC UDP hole punching with QAD external address discovery and verified fallback to a retained forwarder path. | Subcrates on Git `main`; `yukari 0.1.0-alpha.1` umbrella planned |
-| [HTTP & WebTransport](/docs/0.1-alpha/guides/http-and-webtransport/) | `iku`, `kyouko`, `kosuzu`, `hatate` | Shared HTTP semantics and capsules, persistent HTTP/1.1, multiplexed HTTP/2 with HPACK, HTTP/3 with QPACK, and WebTransport sessions. | Subcrates on Git `main`; `iku`/`kyouko`/`kosuzu` `0.1.0-alpha.1` upcoming, `hatate` planned |
+| [HTTP](/docs/0.1-alpha/guides/http/) | `iku`, `kyouko`, `kosuzu`, `hatate` | Shared HTTP semantics and capsules, persistent HTTP/1.1, multiplexed HTTP/2 with HPACK, and HTTP/3 with QPACK. | Subcrates on Git `main`; `iku`/`kyouko`/`kosuzu` `0.1.0-alpha.1` upcoming, `hatate` planned |
+| [WebTransport](/docs/0.1-alpha/guides/webtransport/) | `hatate`, `iku` | Nine-step WebTransport over HTTP/3 (`draft-ietf-webtrans-http3-17`) integration with streams, datagrams, capsules, and dual-driver polling. | Subcrates on Git `main`; `hatate` `0.1.0-alpha.1` planned |
 | [Media over QUIC](/docs/0.1-alpha/guides/media-over-quic/) | `mystia` | Bidirectional MOQT `draft-23` session over in-memory transport with subgroups, datagrams, independent `PUBLISH_NAMESPACE` offers, and window backpressure. | Subcrates on Git `main`; `mystia 0.1.0-alpha.1` umbrella upcoming (Raw QUIC & WT adapters planned) |
 
 {{< cards >}}
   {{< card link="tls" title="TLS 1.3 (kasen)" subtitle="Separate record-stream and QUIC-TLS profiles, certificate verification, ALPN handoff, and post-handshake lifecycle." >}}
   {{< card link="quic" title="QUIC Transport (sakuya)" subtitle="Loopback v1/v2 negotiation, explicit task ownership, server admission, opt-in extensions, and per-path recovery." >}}
   {{< card link="nat-traversal" title="NAT Traversal (yukari)" subtitle="Multipath QUIC hole punching, QAD observation, direct-path probing, and fallback to a retained forwarder path." >}}
-  {{< card link="http-and-webtransport" title="HTTP & WebTransport" subtitle="iku semantics, kyouko HTTP/1.1, kosuzu HTTP/2 + HPACK, hatate HTTP/3 + QPACK, and WebTransport sessions." >}}
+  {{< card link="http" title="HTTP (iku, kyouko, kosuzu, hatate)" subtitle="Version-independent semantics & capsules, persistent HTTP/1.1, multiplexed HTTP/2 + HPACK, and HTTP/3 + QPACK." >}}
+  {{< card link="webtransport" title="WebTransport (hatate)" subtitle="WebTransport over HTTP/3 sessions, Extended CONNECT admission, dual-driver polling, streams, datagrams, and capsules." >}}
   {{< card link="media-over-quic" title="Media over QUIC (mystia)" subtitle="Transport-neutral MOQT draft-23 sessions, PUBLISH_NAMESPACE, staged object I/O, and credit bounds." >}}
 {{< /cards >}}
 
