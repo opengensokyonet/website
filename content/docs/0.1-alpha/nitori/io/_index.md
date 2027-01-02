@@ -84,10 +84,12 @@ Associated `Metadata` and `Report` types have **no default** (`()` must be writt
 
 ### Length contracts (`KnownLen`, `AtEnd`, `ExactLen`, `ByteLength`, `Min`, `Infinite`)
 
-- **`KnownLen`**: synchronous encoded byte count (`known_len(&self) -> Self::Length`), implemented for `[u8; N]`, `&[u8]`, `Bytes`, `DirectAccess<V>`, and `Value<V, M>`. Any `Direct<T>` where `T: KnownLen<Length: From<u8> + PartialEq>` automatically implements `AtEnd` and `ExactLen` with `RemainderError = !`.
+- **`KnownLen`**: synchronous encoded byte count (`known_len(&self) -> Self::Length`), implemented for `[u8; N]`, `&[u8]`, `&mut [u8]`, `Box<[u8]>`, `Vec<u8>`, `VecDeque<u8>`, `Bytes`, `BytesMut`, `DirectAccess<V>`, and `Value<V, M>`. Any `Direct<T>` where `T: KnownLen<Length: From<u8> + PartialEq>` automatically implements `AtEnd` and `ExactLen` with `RemainderError = !`.
 - **`AtEnd`**: asynchronously checks whether the cursor is at normal EOF without consuming bytes (`poll_at_end -> Poll<Result<bool, RemainderError>>`). A QUIC stream can answer `false` as soon as one byte arrives, before its final length is known.
 - **`ExactLen: AtEnd`**: asynchronously reports exact remaining bytes to normal EOF (`poll_remaining_len -> Poll<Result<Self::Length, RemainderError>>`), returning `Pending` until known (e.g., awaiting QUIC FIN) or `Err(RemainderError)` if unknowable (e.g., stream reset). An unbounded source can report **`Infinite`**.
 - **`ByteLength` & `Min<Rhs>`**: logical byte budgets (`u8`, `u16`, `u32`, `u64`, `u128`, `usize`, `Infinite`, or custom types such as `VarInt`) supporting `limit(max: usize) -> usize`, `deduct(count: usize)`, and `is_zero()`. `Min<Rhs>` computes the mathematical minimum across mixed widths—for built-in unsigned integers, a finite right operand selects the result type while `Infinite` on the right preserves the left type—keeping 64-bit or 128-bit budgets exact on 32-bit targets.
+
+For a mutable slice, `known_len()` tracks the unwritten tail as writes advance it. For a vector it reports the current byte length, independent of spare capacity. A single `Skip::poll_skip` takes a `usize` maximum and returns an optional `usize` count. Use [`skip_exact`](/docs/0.1-alpha/nitori/io/operations/#derived-writes-and-skips) for a wider logical budget.
 
 ### Explicit conversion helpers (`helpers` and `Poll*Ext`)
 
@@ -103,7 +105,7 @@ Associated `Metadata` and `Report` types have **no default** (`()` must be writt
 
 > **Example type: Runnable example** — from [`nitori/crates/nitori_io/examples/limited_read/main.rs`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_io/examples/limited_read/main.rs). Verified with `cargo run` on `nightly-2026-12-22`.
 >
-> **Dependencies:** `nitori_call = "0.1.0-alpha.2"`, `nitori_io = "0.1.0-alpha.2"`, `snafu = { package = "nitori_snafu", version = "0.1.0-alpha.2", default-features = false, features = ["rust_1_81"] }`.
+> **Dependencies:** `nitori_call = "0.1.0-alpha.3"`, `nitori_io = "0.1.0-alpha.3"`, `snafu = { package = "nitori_snafu", version = "0.1.0-alpha.2", default-features = false, features = ["rust_1_81"] }`.
 
 `ReadLimit` wraps a parent access with an upper byte budget so a malformed short record cannot let a child parser consume the next record:
 

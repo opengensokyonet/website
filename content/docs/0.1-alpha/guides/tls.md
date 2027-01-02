@@ -23,25 +23,21 @@ In this guide you will configure TLS 1.3 authentication and encryption with `kas
 
 ## Requirements
 
-- **Repository**: [github.com/opengensokyonet/kasen](https://github.com/opengensokyonet/kasen) (Git `main` provides three protocol subcrates—`kasen_handshake`, `kasen_record`, `kasen_platform_verifier`; the `kasen` `0.1.0-alpha.1` umbrella crate is an upcoming release candidate not yet merged to Git `main` or published on `crates.io`).
+- [kasen](https://github.com/opengensokyonet/kasen) `0.1.0-alpha.2` provides four packages. The `kasen` umbrella includes `handshake`, `record` and `std` by default. Enable `platform-verifier` for system trust.
 - **Toolchain**: Nightly Rust (`nightly-2026-12-22`, Rust 2024 edition).
-- **Safety & `no_std`**: `#![forbid(unsafe_code)]` across `kasen_handshake`, `kasen_record`, and the Linux path of `kasen_platform_verifier`. Both `kasen_handshake` and `kasen_record` support `no_std + alloc`; `kasen_platform_verifier` requires `std` on Linux, Windows 10 2004+, or macOS 15+.
+- `kasen_handshake` and `kasen_record` support `no_std + alloc`. The system verifier requires `std`. Linux, Windows and macOS preserve the original verification error chain for diagnostics.
 - **Crypto backend**: A backend implementing `kasen_handshake::crypto::TlsCrypto` (plus `nitori_crypto::Aead` for `kasen_record`):
   - `nitori_crypto_aws_lc::AwsLcBackend` — AES-128-GCM, AES-256-GCM, ChaCha20-Poly1305, SHA-256/384, X25519, P-256, P-384, plus post-quantum `NamedGroup::X25519MLKEM768` and `NamedGroup::MLKEM768`.
   - `nitori_crypto_ring::RingBackend` — classical cipher suites and key exchange (X25519, P-256, P-384) without a CMake build dependency.
 
 ```toml
 [dependencies]
-# Upcoming `0.1.0-alpha.1` umbrella crate (not yet published to crates.io or merged to Git main).
-# Defaults: ["std", "handshake", "record"].
-# On current Git `main`, depend on `kasen_handshake`, `kasen_record`, and `kasen_platform_verifier`
-# from `https://github.com/opengensokyonet/kasen` and keep `nitori_*` on the matching Git revision.
-kasen = { version = "0.1.0-alpha.1", features = ["platform-verifier"] }
-nitori_crypto = "0.1.0-alpha.2"
-nitori_crypto_aws_lc = "0.1.0-alpha.2"
-nitori_io = { version = "0.1.0-alpha.2", features = ["tokio"] }
-nitori_runtime_tokio = "0.1.0-alpha.2"
-nitori_sync = { version = "0.1.0-alpha.2", features = ["std"] }
+kasen = { version = "0.1.0-alpha.2", features = ["platform-verifier"] }
+nitori_crypto = "0.1.0-alpha.3"
+nitori_crypto_aws_lc = "0.1.0-alpha.3"
+nitori_io = { version = "0.1.0-alpha.3", features = ["tokio"] }
+nitori_runtime_tokio = "0.1.0-alpha.3"
+nitori_sync = { version = "0.1.0-alpha.3", features = ["std"] }
 bytes = "1"
 rustls-pki-types = "1"
 tokio = { version = "1", features = ["macros", "net", "rt-multi-thread"] }
@@ -51,8 +47,10 @@ For `no_std + alloc` environments, disable default features and select only the 
 
 ```toml
 [dependencies]
-kasen = { version = "0.1.0-alpha.1", default-features = false, features = ["record"] }
+kasen = { version = "0.1.0-alpha.2", default-features = false, features = ["record"] }
 ```
+
+0-RTT is disabled by default. `early_data` is a handshake setting. Enabling the `record` feature alone leaves it off.
 
 ## Connection model
 
@@ -88,11 +86,9 @@ Configure client verification and server credentials as independent building blo
 
 `PlatformVerifier` validates chains against the host operating system's trust store and offloads blocking OS calls (on Windows and macOS) to a `nitori_runtime::SpawnBlocking` pool.
 
-| Platform | Trust and verification mechanism | Revocation and CT policy | Key and name checks |
-| --- | --- | --- | --- |
-| **Linux** | Snapshots system CA PEMs (`SSL_CERT_FILE` / `SSL_CERT_DIR` or system bundle) at construction; verifies in memory via `WebPkiVerifier` and `rustls-webpki` built-in distrust. | No revocation or CT check by default; hosts can inject a custom `Revocation` implementation via `PlatformVerifier::from_parts`. | DNS target check, backend signature verification, SPKI distrust list, and anchor re-check before PSK resumption. |
-| **Windows** (10 2004+ / Server 2022+) | CryptoAPI and Microsoft root store, offloaded to `SpawnBlocking`. | Requests revocation checks (except at root); unknown status controlled by `RevocationUnknownPolicy` (`Allow` default, `Reject` strict); URL retrieval timeout configurable (`with_url_retrieval_timeout_ms`, default 15 s). CT not required by default. | Strong signatures enforced by CryptoAPI; RSA keys >= 2048 bits; matching DNS SAN required even if CN matches. |
-| **macOS** (15+) | `Security.framework`, offloaded to `SpawnBlocking`. | Enables OCSP and CRL revocation checks (`RevocationUnknownPolicy`); enforces Apple's public CT policy with admin/MDM exemptions. | Matching DNS target, Apple SSL policy, and SPKI distrust list. |
+- **Linux** — Snapshots system CA PEMs (`SSL_CERT_FILE` / `SSL_CERT_DIR` or system bundle) at construction; verifies in memory via `WebPkiVerifier` and `rustls-webpki` built-in distrust. No revocation or CT check by default; hosts can inject a custom `Revocation` implementation via `PlatformVerifier::from_parts`. DNS target check, backend signature verification, SPKI distrust list, and anchor re-check before PSK resumption.
+- **Windows** (10 2004+ / Server 2022+) — CryptoAPI and Microsoft root store, offloaded to `SpawnBlocking`. Requests revocation checks (except at root); unknown status controlled by `RevocationUnknownPolicy` (`Allow` default, `Reject` strict); URL retrieval timeout configurable (`with_url_retrieval_timeout_ms`, default 15 s). CT not required by default. Strong signatures enforced by CryptoAPI; RSA keys >= 2048 bits; matching DNS SAN required even if CN matches.
+- **macOS** (15+) — `Security.framework`, offloaded to `SpawnBlocking`. Enables OCSP and CRL revocation checks (`RevocationUnknownPolicy`); enforces Apple's public CT policy with admin/MDM exemptions. Matching DNS target, Apple SSL policy, and SPKI distrust list.
 
 On all platforms, `PlatformVerifier` re-checks the verified path's SPKIs before permitting PSK resumption. Calling `verifier.reload()` reloads Linux roots atomically and invalidates prior resumption tickets across all clones on Linux, Windows, and macOS.
 
@@ -286,10 +282,23 @@ async fn run_echo_server(
 
 ### Step 3 — Dispatching `http/1.1` and `h2` onto `kyouko` and `kosuzu`
 
+Add the HTTP packages and the join helper to the TLS dependencies.
+
+```toml
+[dependencies]
+futures-util = "0.3"
+kyouko_connection = "0.1.0-alpha.2"
+kyouko_wire = "0.1.0-alpha.2"
+kosuzu_connection = "0.1.0-alpha.2"
+kosuzu_wire = "0.1.0-alpha.2"
+kosuzu_hpack = "0.1.0-alpha.2"
+iku_semantics = "0.1.0-alpha.2"
+```
+
 When a client negotiates `http/1.1` or `h2`, hand `TlsStream` to the matching HTTP protocol engine rather than writing raw bytes directly.
 
 - For `http/1.1`, `kyouko_connection::ClientConnection` takes ownership of `TlsStream`; recover it via `into_parts().io` when ready to send TLS `close_notify`.
-- For `h2`, `kosuzu_connection::ConnectionDriver` borrows `&mut tls` while `SharedConnectionDriver` runs **concurrently** with `ConnectionHandle` operations, then releases the borrow so `tls.shutdown().await?` can finish cleanly.
+- For `h2`, `kosuzu_connection::Connection` borrows `&mut tls` while its `ConnectionDriver` runs **concurrently** with `ConnectionHandle` operations, then releases the borrow so `tls.shutdown().await?` can finish cleanly.
 
 **Integration excerpt** — assumes an established `mut tls: TlsStream<...>` that offered `["h2", "http/1.1"]`, running inside a single-threaded async task alongside a matching HTTPS server. Full working tests live in [`kyouko_connection/tests/https.rs`](https://github.com/opengensokyonet/kyouko/blob/main/crates/kyouko_connection/tests/https.rs) and [`kosuzu_connection/tests/https2/exchange.rs`](https://github.com/opengensokyonet/kosuzu/blob/main/crates/kosuzu_connection/tests/https2/exchange.rs):
 
@@ -298,7 +307,7 @@ use bytes::Bytes;
 use futures_util::future::join;
 use iku_semantics::field::FieldIndexing;
 use kosuzu_connection::{
-    ConnectionDriver, ConnectionHandle, Control, Event, SharedConnectionDriver,
+    Connection, ConnectionDriver, ConnectionHandle, Control, Event,
 };
 use kosuzu_hpack::Field;
 use kosuzu_wire::Role;
@@ -335,13 +344,13 @@ match tls.alpn() {
         tls.shutdown().await?;
     }
     Some(b"h2") => {
-        let cell = Rc::new(RefCell::new(ConnectionDriver::with_part(
+        let cell = Rc::new(RefCell::new(Connection::with_part(
             Role::Client,
             &mut tls,
             (),
         )));
-        let driver = SharedConnectionDriver::new(cell.clone())?;
-        let http2 = ConnectionHandle::new(cell);
+        let driver = ConnectionDriver::new(cell.clone())?;
+        let http2 = ConnectionHandle::new(cell)?;
 
         let request_task = async {
             let result: Result<(), Box<dyn std::error::Error>> = async {
@@ -395,7 +404,7 @@ match tls.alpn() {
 
 For QUIC, `sakuya_connection_handshake::connection_io::SharedHandshakeIo` adapts a started QUIC connection's `Handshake` authority directly to `kasen_handshake`.
 
-Do **not** `.await` `kasen_handshake::client::handshake(io, config)` before starting application work. As documented in [`kasen_handshake/src/client/handshake/function.rs`](https://github.com/opengensokyonet/kasen/blob/main/crates/kasen_handshake/src/client/handshake/function.rs), `client::handshake` continues running after the handshake finishes so it can receive post-handshake `NewSessionTicket` messages, and returns `Ok(())` only after the connection closes. Spawn or join it concurrently with `SharedConnectionDriver`, and let your application task wait on `handle.established().await`.
+Do **not** `.await` `kasen_handshake::client::handshake(io, config)` before starting application work. As documented in [`kasen_handshake/src/client/handshake/function.rs`](https://github.com/opengensokyonet/kasen/blob/main/crates/kasen_handshake/src/client/handshake/function.rs), `client::handshake` continues running after the handshake finishes so it can receive post-handshake `NewSessionTicket` messages, and returns `Ok(())` only after the connection closes. Spawn or join it concurrently with `ConnectionDriver`, and let your application task wait on `handle.established().await`.
 
 **Integration excerpt** — assumes `started` came from `outgoing.start()?` on a `sakuya` client connection and `client_tls_config` is a `ClientHandshakeConfiguration` with matching QUIC ALPN. Because this excerpt uses `tokio::task::spawn_local`, it **must execute inside a `tokio::task::LocalSet`** (a bare multi-threaded Tokio runtime is not sufficient). Full wiring lives in [`sakuya_interop/src/client.rs`](https://github.com/opengensokyonet/sakuya/blob/main/crates/sakuya_interop/src/client.rs):
 
@@ -403,15 +412,15 @@ Do **not** `.await` `kasen_handshake::client::handshake(io, config)` before star
 use futures_util::future::join;
 use sakuya_connection::{
     prelude::*,
-    shared::SharedConnectionDriver,
+    connection_driver::ConnectionDriver,
     v1::application_handles::connection::ConnectionHandle,
 };
 use sakuya_connection_handshake::connection_io::{HandshakeIo, SharedHandshakeIo};
 use std::{sync::{Arc, Mutex}, time::Duration};
 
-let shared = Arc::new(Mutex::new(started.driver));
-let handle = ConnectionHandle::new(shared.clone());
-let conn_driver = SharedConnectionDriver::new(shared);
+let shared = Arc::new(Mutex::new(started.connection));
+let conn_driver = ConnectionDriver::new(shared.clone())?;
+let handle = ConnectionHandle::new(shared)?;
 
 let handshake_deadline = tokio::time::Instant::now() + Duration::from_secs(30);
 let io = SharedHandshakeIo::new(HandshakeIo::new(started.handshake), handle.clone());
@@ -492,15 +501,13 @@ app_result?;
 - **Post-quantum key exchange**: With `AwsLcBackend`, `kasen_handshake` supports hybrid `NamedGroup::X25519MLKEM768` (`0x11ec`, per [RFC 10024](https://www.rfc-editor.org/rfc/rfc10024) hybrid key exchange in TLS 1.3) and standalone `NamedGroup::MLKEM768` (`0x0201`, ML-KEM per FIPS 203 / IANA TLS group registration). Hybrid and standalone groups have distinct specification bases and interoperability profiles.
 - **Specification scope**:
 
-| Specification | Status | Primary crates | Notes |
-| --- | --- | --- | --- |
-| [RFC 8446](https://www.rfc-editor.org/rfc/rfc8446) & [RFC 9846](https://www.rfc-editor.org/rfc/rfc9846) TLS 1.3 | In progress | `kasen_handshake`, `kasen_record` | Full/PSK handshakes, byte-limited 0-RTT, `KeyUpdate`, exporters (§7.5), handshake-time mTLS over records. |
-| [RFC 7301](https://www.rfc-editor.org/rfc/rfc7301) ALPN & [RFC 6066](https://www.rfc-editor.org/rfc/rfc6066) SNI | Implemented | `kasen_handshake` | `ProtocolNameList`, `ServerTarget`, `SniTargets`. |
-| [RFC 9001](https://www.rfc-editor.org/rfc/rfc9001) QUIC-TLS | Implemented | `kasen_handshake` | `QuicProfile`, `CRYPTO` stream framing, `quic_transport_parameters`, traffic secret export. |
-| [RFC 10024](https://www.rfc-editor.org/rfc/rfc10024) Hybrid PQ & FIPS 203 ML-KEM | Implemented | `nitori_crypto_aws_lc`, `kasen_handshake` | `NamedGroup::X25519MLKEM768` (hybrid) and `NamedGroup::MLKEM768` (standalone). |
-| [RFC 6962](https://www.rfc-editor.org/rfc/rfc6962) Certificate Transparency | Implemented | `kasen_handshake` | `signed_certificate_timestamp` and `EmbeddedSctPolicy` (host supplies log list). |
-| [RFC 7250](https://www.rfc-editor.org/rfc/rfc7250) Raw Public Keys | Implemented | `kasen_handshake` | Raw public key authentication in `Certificate` messages. |
-| [RFC 9849](https://www.rfc-editor.org/rfc/rfc9849) Encrypted Client Hello | In progress | `kasen_handshake` | `encrypted_client_hello` extension, `ech_required` alert, server `HelloLayers` interface. |
+- [RFC 8446](https://www.rfc-editor.org/rfc/rfc8446) & [RFC 9846](https://www.rfc-editor.org/rfc/rfc9846) TLS 1.3 (in progress) — `kasen_handshake`, `kasen_record`. Full/PSK handshakes, byte-limited 0-RTT, `KeyUpdate`, exporters (§7.5), handshake-time mTLS over records.
+- [RFC 7301](https://www.rfc-editor.org/rfc/rfc7301) ALPN & [RFC 6066](https://www.rfc-editor.org/rfc/rfc6066) SNI (implemented) — `kasen_handshake`. `ProtocolNameList`, `ServerTarget`, `SniTargets`.
+- [RFC 9001](https://www.rfc-editor.org/rfc/rfc9001) QUIC-TLS (implemented) — `kasen_handshake`. `QuicProfile`, `CRYPTO` stream framing, `quic_transport_parameters`, traffic secret export.
+- [RFC 10024](https://www.rfc-editor.org/rfc/rfc10024) Hybrid PQ & FIPS 203 ML-KEM (implemented) — `nitori_crypto_aws_lc`, `kasen_handshake`. `NamedGroup::X25519MLKEM768` (hybrid) and `NamedGroup::MLKEM768` (standalone).
+- [RFC 6962](https://www.rfc-editor.org/rfc/rfc6962) Certificate Transparency (implemented) — `kasen_handshake`. `signed_certificate_timestamp` and `EmbeddedSctPolicy` (host supplies log list).
+- [RFC 7250](https://www.rfc-editor.org/rfc/rfc7250) Raw Public Keys (implemented) — `kasen_handshake`. Raw public key authentication in `Certificate` messages.
+- [RFC 9849](https://www.rfc-editor.org/rfc/rfc9849) Encrypted Client Hello (in progress) — `kasen_handshake`. `encrypted_client_hello` extension, `ech_required` alert, server `HelloLayers` interface.
 
 ## Reference
 

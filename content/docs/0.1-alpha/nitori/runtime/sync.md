@@ -12,11 +12,15 @@ params:
 
 When multiple handles share a connection driver or protocol endpoint—for example an HTTP/2 connection in `kosuzu` or a shared stream table—hardcoding `Arc<std::sync::Mutex<T>>` penalizes single-threaded and `#![no_std]` hosts, whereas hardcoding `Rc<RefCell<T>>` prevents multi-threaded executors from sending handles across threads.
 
-`nitori_sync` (`#![no_std]` with `alloc`, `#![forbid(unsafe_code)]`; default `std` feature adds `MutexSynchronization`) lets protocol libraries stay generic over a single host-chosen synchronization strategy ([`nitori_sync/src/lib.rs`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_sync/src/lib.rs), [`src/share.rs`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_sync/src/share.rs)).
+`nitori_sync` (`#![no_std]` with `alloc`; default `std` feature adds `MutexSynchronization`) lets protocol libraries stay generic over a single host-chosen synchronization strategy ([`nitori_sync/src/lib.rs`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_sync/src/lib.rs), [`src/share.rs`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_sync/src/share.rs)).
 
 ---
 
 ## 1. `SharedState` and host-chosen `Synchronization`
+
+### Mutable and shared access
+
+`MutState::with_mut` borrows state through a mutable handle. `Exclusive<T>` stores `T` inline. Use `Exclusive::new(value)` to start with owned state and `into_inner()` to recover it. `SharedState: MutState` adds `with` through a shared reference. Neither trait requires `Clone`. The same driver can therefore accept exclusive ownership, a borrowed cell or a shared handle.
 
 ### `SharedState`
 
@@ -30,16 +34,20 @@ When multiple handles share a connection driver or protocol endpoint—for examp
 
 A library parameterizes its types over `S: Synchronization`, calls `S::share(state)` once, and clones `S::SharedState<T>` across handles:
 
-| Strategy | `SharedState<T>` | `DefaultShare` | Thread safety & target profile |
-| --- | --- | --- | --- |
-| **`RefCellSynchronization`** | `Rc<RefCell<T>>` | `LocalShare` | Single-threaded, `!Send`, `!Sync`, zero atomic overhead; works in `#![no_std]` + `alloc`. |
-| **`MutexSynchronization`** (`std`) | `Arc<std::sync::Mutex<T>>` | `SyncShare` | Multi-threaded; handles are `Send + Sync` whenever `T: Send`. |
+- **`RefCellSynchronization`** creates `Rc<RefCell<T>>` with `LocalShare` as its default share requirement. Single-threaded, `!Send`, `!Sync`, zero atomic overhead; works in `#![no_std]` + `alloc`.
+- **`MutexSynchronization`** (`std`) creates `Arc<std::sync::Mutex<T>>` with `SyncShare` as its default share requirement. Multi-threaded; handles are `Send + Sync` whenever `T: Send`.
 
-### Why protocol cores do not hardcode `tokio::sync::Mutex`
+### Deferred callbacks and wakes
 
-Protocol state transitions inside [`nitori_driver`](/docs/0.1-alpha/nitori/drivers/) are **synchronous, bounded steps**—they never `.await` while holding the state lock. Pairing `SharedState` with [`OuterWake`](/docs/0.1-alpha/nitori/drivers/#5-borrow-free-waking-outerwake-deferred-teardown-endednodes-and-panic-isolation) guarantees that external `Waker::wake()` calls and dropped `EndedNodes` execute *after* the `with(...)` closure releases the `RefCell` borrow or `std::sync::Mutex` guard, avoiding both async-mutex overhead and re-entrant deadlocks.
+`nitori_sync::transact` gives its closure the state, a `Later` callback list and a `Wakes` buffer. Clone the task waker before entry. Queue callbacks with `later.defer`, notifications with `wakes.wake` and obsolete wakers with `wakes.discard`. After the borrow ends, callbacks run in registration order, then waker actions run in queue order. For nested borrows, keep a `HeldWakes` outside the outermost guard.
 
----
+With `std` and unwinding enabled, a panic in one wake does not starve the remaining waiters. The first panic resumes after delivery. Without `std`, panics propagate directly.
+
+### Intrusive waiters and writer turns
+
+- `WaitQueue` selects the oldest waiter or wakes all waiters in FIFO order. `Wait::poll_if` checks a condition and registers the wait under one borrow.
+- `TurnQueue` serializes message writers. Pin a `Turn`, await `acquire()` and call `finish()` on the grant when the message is complete. Cancellation passes the grant on, even if the selected writer has not run yet.
+- Nodes live in pinned operations. Keep the same queue reachable through the projection. Drop operations outside the state borrow and close the queue to wake sleepers before teardown.
 
 ## 2. Share requirements (`LocalShare`, `SendShare`, `SyncShare`) and `IntoShared`
 
@@ -82,3 +90,7 @@ fn split<R, H: IntoShared<R>>(handle: H) -> [H::Shared; 2] {
 let [kept, given] = split::<LocalShare, _>(Ticket(7));
 assert_eq!(kept.0, given.0);
 ```
+
+## 3. Tracking independent owners
+
+`Holder` tracks ownership of an operation separately from references to its state. Start with `holder::Sole::new(data)`. Use `IntoShared` when clones are needed. Have every owner consume its token through `into_last()` to recover the data on the final release, or `let_go()` for a boolean. Dropping a token silently forfeits its opportunity to observe that event.

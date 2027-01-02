@@ -17,7 +17,7 @@ Validate a request URI, canonicalize repeated `Content-Length` headers while pre
 
 ## Requirements
 
-- **Repository**: [github.com/opengensokyonet/iku](https://github.com/opengensokyonet/iku) (nine `no_std + alloc` protocol subcrates on Git `main`, `#![forbid(unsafe_code)]`; `iku 0.1.0-alpha.1` umbrella crate with `default = ["uri", "semantics", "pseudo-headers", "field-coding", "structured-fields"]` and opt-in `extended-connect`, `capsule`, `web-transport`, `full`).
+- [iku](https://github.com/opengensokyonet/iku) `0.1.0-alpha.2` provides ten packages. All declare `#![no_std]`, including `iku_capsule`.
 - **Toolchain**: Nightly Rust (`nightly-2026-12-22`, Rust 2024 edition).
 - **Runtime model**: Pure value types, parsers, and `nitori_codec` / `nitori_tlv` codecs—no driver future or background task.
 
@@ -25,12 +25,12 @@ Validate a request URI, canonicalize repeated `Content-Length` headers while pre
 
 Here one request flows through URI validation, duplicate `Content-Length` canonicalization, RFC 9218 `Priority` modification (`u=3, i` → `u=1, i`), and RFC 9297 capsule forwarding that preserves non-shortest VarInt widths while leaving the next capsule header (`[6, 0]`) untouched in the input slice.
 
-> **Example type: Runnable example** — adapted from [`iku/crates/iku_semantics/README.md`](https://github.com/opengensokyonet/iku) and [`iku/crates/iku_capsule/src/lib.rs`](https://github.com/opengensokyonet/iku/blob/main/crates/iku_capsule/src/lib.rs#L47-L63). The `Cargo.toml` below targets the `iku 0.1.0-alpha.1` umbrella release; on Git `main` subcrates, depend on `iku_uri`, `iku_semantics`, `iku_structured_fields`, and `iku_capsule` from `https://github.com/opengensokyonet/iku` (with `nitori_codec` aligned to the same revision) and replace `iku::<mod>` with `iku_<mod>`. Run with `cargo run` (exits 0 and prints `iku checks passed`).
+> **Runnable example** — Use the dependencies below and run `cargo run` from the project root. The program prints `iku checks passed`.
 
 ```toml
 [dependencies]
-iku = { version = "0.1.0-alpha.1", features = ["capsule"] }
-nitori_codec = "0.1.0-alpha.2"
+iku = { version = "0.1.0-alpha.2", features = ["capsule"] }
+nitori_codec = "0.1.0-alpha.3"
 ```
 
 ```rust

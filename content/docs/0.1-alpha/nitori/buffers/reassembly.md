@@ -51,7 +51,7 @@ In `sakuya`, `PagedReceiveBuffer` (`sakuya_receive_buffer_paged`) wraps `PagedRe
 
 > **Example type: Runnable example** — combining [`nitori_buffer/src/reassembly/paged/tests/contract.rs:148–156`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_buffer/src/reassembly/paged/tests/contract.rs) and [`nitori_buffer/src/byte_quota.rs:132–159`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_buffer/src/byte_quota.rs).
 >
-> **Dependencies:** `nitori = { version = "0.1.0-alpha.2", features = ["buffer"] }` (if depending directly on `nitori_buffer = "0.1.0-alpha.2"` instead, replace `nitori::buffer` with `nitori_buffer`). Run with `cargo run` on `nightly-2026-12-22`; exits with status `0`.
+> **Dependencies:** `nitori = { version = "0.1.0-alpha.3", features = ["buffer"] }` (if depending directly on `nitori_buffer = "0.1.0-alpha.3"` instead, replace `nitori::buffer` with `nitori_buffer`). Run with `cargo run` on `nightly-2026-12-22`; exits with status `0`.
 
 ```rust
 use nitori::buffer::{

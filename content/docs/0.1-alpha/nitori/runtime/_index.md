@@ -27,10 +27,8 @@ Understanding these three host abstractions comes directly before [Connection Dr
 
 ## Why three separate host traits?
 
-| Concern | Abstract trait crate (`no_std`) | Concrete `std` / Tokio adapter | Why kept separate from protocol cores |
-| --- | --- | --- | --- |
-| **Monotonic time & sleep** | `nitori_clock` (`core`-only) | `nitori_clock_tokio` (`TokioClock`) | Lets `nitori_driver` and `nitori_driver_timer` run on deterministic manual clocks in tests and replay without waking real OS timers, while keeping calendar UTC wall time separate for X.509/TLS. |
-| **Async & blocking tasks** | `nitori_runtime` (`core`-only; `std` adds `TaskTracker`) | `nitori_runtime_tokio` (`TokioRuntime`, `TokioHandleClock`) | Gives endpoints explicit task ownership (`#[must_use] TaskHandle`), non-blocking cancellation, blocking-pool offload (e.g., platform certificate verification), and structured shutdown without binding to one executor. |
-| **Shared mutable state** | `nitori_sync` (`no_std` + `alloc`; `std` adds `MutexSynchronization`) | `RefCellSynchronization` (`no_std`) / `MutexSynchronization` (`std`) | Lets a single library compile either as zero-lock single-threaded `Rc<RefCell<T>>` or multi-threaded `Arc<Mutex<T>>`, chosen once by the host. |
+- `nitori_clock` provides monotonic time for deadlines. Substitute a manual clock in tests or use `nitori_clock_tokio::TokioClock` in a Tokio runtime.
+- `nitori_runtime` defines task ownership and cancellation. Its `std` feature adds `TaskTracker`, and `nitori_runtime_tokio` supplies `TokioRuntime`.
+- `nitori_sync` separates mutable access from the choice of shared storage. Use `Exclusive` for owned state, `RefCellSynchronization` for local sharing or `MutexSynchronization` with `std` for threaded hosts.
 
-In the `nitori` umbrella crate (`0.1.0-alpha.2`), enabling `features = ["tokio"]` enables `std`, `clock`, `runtime`, `nitori_clock_tokio`, and `nitori_runtime_tokio` together ([`nitori/Cargo.toml:44`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori/Cargo.toml#L44)).
+In the `nitori` umbrella crate (`0.1.0-alpha.3`), enabling `features = ["tokio"]` enables `std`, `clock`, `runtime`, `nitori_clock_tokio`, and `nitori_runtime_tokio` together ([`nitori/Cargo.toml:44`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori/Cargo.toml#L44)).

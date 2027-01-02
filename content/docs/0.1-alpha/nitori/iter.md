@@ -10,7 +10,7 @@ params:
     - nitori
 ---
 
-`nitori_iter` (`#![no_std]`, `#![forbid(unsafe_code)]`, **`core`-only**, **no `alloc`**, zero dependencies) provides borrow-lending iteration without GAT-bound friction ([`nitori_iter/src/lib.rs:10–102`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_iter/src/lib.rs#L10-L102)).
+`nitori_iter` (`#![no_std]`, **`core`-only**, **no `alloc`**, zero dependencies) provides borrow-lending iteration without GAT-bound friction ([`nitori_iter/src/lib.rs:10–102`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_iter/src/lib.rs#L10-L102)).
 
 ---
 

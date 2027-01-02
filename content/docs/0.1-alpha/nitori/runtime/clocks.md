@@ -16,7 +16,7 @@ Time-driven protocol logic—QUIC loss detection and idle timeouts, HTTP/2 ping 
 
 ## 1. `nitori_clock::MonotonicClock` (`#![no_std]`, `core`-only)
 
-`nitori_clock` (`#![forbid(unsafe_code)]`, zero `alloc`, zero `std`) defines one trait, `MonotonicClock: Clone`, providing monotonic instants and an async sleep future ([`nitori_clock/src/lib.rs:23–51`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_clock/src/lib.rs#L23-L51)):
+`nitori_clock` (zero `alloc`, zero `std`) defines one trait, `MonotonicClock: Clone`, providing monotonic instants and an async sleep future ([`nitori_clock/src/lib.rs:23–51`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_clock/src/lib.rs#L23-L51)):
 
 | Associated item / method | Role |
 | --- | --- |
@@ -67,7 +67,7 @@ assert_eq!(deadline_after(&clock, Duration::MAX), None);
 
 ## 2. Production runtime adapter: `nitori_clock_tokio::TokioClock`
 
-`TokioClock` (`#![forbid(unsafe_code)]`, `std`) binds `MonotonicClock` to the active Tokio runtime ([`nitori_clock_tokio/src/lib.rs:27–58`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_clock_tokio/src/lib.rs#L27-L58)):
+`TokioClock` (`std`) binds `MonotonicClock` to the active Tokio runtime ([`nitori_clock_tokio/src/lib.rs:27–58`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_clock_tokio/src/lib.rs#L27-L58)):
 
 - Uses `std::time::Instant` (converted from `tokio::time::Instant::now().into_std()`) and `tokio::time::Sleep`, reporting `timer_granularity()` as **`Duration::from_millis(1)`**.
 - Because Tokio rounds sleep deadlines up to its next millisecond tick (and panics if rounding overflows `Instant`), `TokioClock::checked_add` reserves 1 ms of headroom and returns `None` when adding `by` would enter the final millisecond; direct `sleep_until` calls in that final millisecond clamp to the latest safe deadline.

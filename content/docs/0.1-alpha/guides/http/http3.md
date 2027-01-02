@@ -20,9 +20,9 @@ Understand how QPACK's out-of-band dynamic table differs from HPACK, round-trip 
 
 ## Requirements
 
-- **Repository**: [github.com/opengensokyonet/hatate](https://github.com/opengensokyonet/hatate) (ten `no_std + alloc` protocol subcrates, `#![forbid(unsafe_code)]`, plus the `std` `hatate_quic_sakuya` adapter on Git `main`; `hatate 0.1.0-alpha.1` umbrella crate planned).
+- [hatate](https://github.com/opengensokyonet/hatate) `0.1.0-alpha.1` provides eleven packages. Ten support `no_std + alloc` with defaults off. The `hatate_quic_sakuya` adapter requires `std`.
 - **Toolchain**: Nightly Rust (`nightly-2026-12-22`, Rust 2024 edition).
-- **Runtime model**: `hatate_quic_sakuya::LayerAdapter` wraps an established `sakuya` layer; `hatate_connection::SharedConnectionDriver` **must be polled concurrently** with request tasks (as well as the underlying `sakuya` connection and `kasen_handshake` tasks).
+- **Runtime model**: `hatate_quic_sakuya::LayerAdapter` wraps an established `sakuya` layer; `hatate_connection::ConnectionDriver` **must be polled concurrently** with request tasks (as well as the underlying `sakuya` connection and `kasen_handshake` tasks).
 
 ## 1. How QPACK differs from HPACK
 
@@ -35,12 +35,12 @@ Because HTTP/3 runs over independent QUIC streams that can arrive out of order, 
 
 ### Runnable example: QPACK static field-line round-trip
 
-> **Example type: Runnable example** — decoding and re-encoding a QPACK static-table field line while preserving exact wire representation ([source: `hatate_qpack/src/lib.rs`](https://github.com/opengensokyonet/hatate/blob/main/crates/hatate_qpack/src/lib.rs#L10-L24)). Uses `hatate_qpack` from Git `main`. Run with `cargo run` (exits 0 and prints `qpack static roundtrip ok`).
+> **Example type: Runnable example** — decoding and re-encoding a QPACK static-table field line while preserving exact wire representation ([source: `hatate_qpack/src/lib.rs`](https://github.com/opengensokyonet/hatate/blob/main/crates/hatate_qpack/src/lib.rs#L10-L24)). Uses `hatate_qpack` from crates.io. Run with `cargo run` (exits 0 and prints `qpack static roundtrip ok`).
 
 ```toml
 [dependencies]
 bytes = "1"
-hatate_qpack = { git = "https://github.com/opengensokyonet/hatate" }
+hatate_qpack = "0.1.0-alpha.1"
 ```
 
 ```rust
@@ -52,7 +52,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let line: FieldLine<&[u8], BytesMut> = read_field_line(&mut input, 4096)?;
     assert_eq!(input, &[0x10]);
     if let FieldLine::Indexed { index: TableIndex::Static { index } } = &line {
-        assert_eq!(index.value().entry(), (&b":method"[..], &b"GET"[..]));
+        let entry = index.value().entry();
+        assert_eq!(entry.name, b":method");
+        assert_eq!(entry.value, b"GET");
     }
     let mut output = Vec::new();
     write_field_line(&mut output, line)?;
@@ -64,7 +66,26 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## 2. HTTP/3 server loop and standard request construction
 
-Compose HTTP/3 extensions statically via `hatate_connection::composition!` and poll `SharedConnectionDriver` concurrently with `http.accept_request()` and per-request tasks inside `tokio::select!`.
+The HTTP/3 state lives in `ConnectionCore`. Its `DriverHost` allows one polling claim. Call `ConnectionDriver::new` before `ConnectionHandle::new`. The [interop results](/docs/0.1-alpha/interop-and-verification/#hatate-peer-results) cover exchanges with `quic-go`, `aioquic` and `curl`.
+
+Add the connection and adapter packages for the following integration excerpt. The host also supplies its QUIC composition and Tokio runtime.
+
+```toml
+[dependencies]
+hatate_connection = "0.1.0-alpha.1"
+hatate_connection_extended_connect = "0.1.0-alpha.1"
+hatate_connection_datagram = "0.1.0-alpha.1"
+hatate_connection_web_transport = "0.1.0-alpha.1"
+hatate_quic_sakuya = "0.1.0-alpha.1"
+hatate_wire = "0.1.0-alpha.1"
+iku_pseudo_headers = "0.1.0-alpha.2"
+iku_semantics = "0.1.0-alpha.2"
+iku_uri = "0.1.0-alpha.2"
+sakuya_connection = "0.1.0-alpha.2"
+nitori_hetero = "0.1.0-alpha.3"
+```
+
+Compose HTTP/3 extensions statically via `hatate_connection::composition!` and poll `ConnectionDriver` concurrently with `http.accept_request()` and per-request tasks inside `tokio::select!`.
 
 On the client side, `RequestPseudoHeaders::Standard` takes `path: WithIndexing<PathAndQuery<_>>` directly—define a **generic helper function** `fn allow<T>(value: T) -> WithIndexing<T>` (not a closure, which would lock onto the first field's type) and pass `allow(path_and_query)` without an extra wrapper enum ([`hatate/verification/h3-interop/src/client/fetch.rs`](https://github.com/opengensokyonet/hatate/blob/main/verification/h3-interop/src/client/fetch.rs#L132-L144)).
 
@@ -72,8 +93,8 @@ On the client side, `RequestPseudoHeaders::Standard` takes `path: WithIndexing<P
 
 ```rust
 use hatate_connection::{
-    ConnectionConfig, ConnectionDriver, ConnectionHandle, Http, LayerChoices, PseudoHeaders,
-    ReceiveEnd, SendEnd, Server, SharedConnectionDriver, protocol::PartLocals,
+    ConnectionConfig, ConnectionCore, ConnectionDriver, ConnectionHandle, Http, LayerChoices, PseudoHeaders,
+    ReceiveEnd, SendEnd, Server, protocol::PartLocals,
     quic::BidirectionalStream,
 };
 use hatate_quic_sakuya::{DatagramHandles, LayerAdapter};
@@ -85,7 +106,7 @@ use iku_semantics::{
 };
 use iku_uri::{Authority, PathAndQuery, Scheme};
 use sakuya_connection::{
-    connection_driver::ConnectionDriver as QuicConnectionDriver,
+    connection_driver::Connection as QuicConnection,
     v1::application_handles::established_layer::EstablishedLayerHandle,
 };
 use std::{sync::{Arc, Mutex}, time::Duration};
@@ -93,10 +114,10 @@ use tokio::{sync::watch, task::JoinSet, time::timeout};
 
 // Host type aliases from `browser_interop/{quic.rs:244-247, http.rs:30-74}`:
 // `ServerComposition` is the host's `sakuya_connection::composition!` server type.
-type SharedQuic<C> = Arc<Mutex<QuicConnectionDriver<C>>>;
+type SharedQuic<C> = Arc<Mutex<QuicConnection<C>>>;
 pub type Established<C> = EstablishedLayerHandle<SharedQuic<C>>;
 type Layer<C> = LayerAdapter<Established<C>, DatagramHandles<Established<C>>>;
-pub type Shared<C> = Arc<Mutex<ConnectionDriver<C>>>;
+pub type Shared<C> = Arc<Mutex<ConnectionCore<C>>>;
 pub type Handle<C> = ConnectionHandle<Shared<C>>;
 type Request = BidirectionalStream<
     ReceiveEnd<Shared<HttpServer>, Server>,
@@ -153,13 +174,13 @@ fn report_task(
 //     port: u16,
 // ) -> Result<(), Box<dyn std::error::Error>> { ... }
 
-// Server loop: poll HTTP/3 SharedConnectionDriver concurrently with request tasks.
+// Server loop: poll HTTP/3 ConnectionDriver concurrently with request tasks.
 async fn serve_h3(
     layer: Established<ServerComposition>,
     port: u16,
     mut stop: watch::Receiver<bool>,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let shared = Arc::new(Mutex::new(ConnectionDriver::<HttpServer>::with_settings(
+    let shared = Arc::new(Mutex::new(ConnectionCore::<HttpServer>::with_settings(
         LayerAdapter::try_with_datagrams(layer)?,
         Role::Server,
         ConnectionConfig::default(),
@@ -170,8 +191,8 @@ async fn serve_h3(
             hatate_connection_web_transport::Config::enabled(),
         ]),
     )?));
-    let http = ConnectionHandle::new(shared.clone());
-    let driver = SharedConnectionDriver::new(shared);
+    let driver = ConnectionDriver::new(shared.clone())?;
+    let http = ConnectionHandle::new(shared)?;
     let mut tasks = JoinSet::new();
     tokio::pin!(driver);
 
@@ -204,7 +225,7 @@ async fn serve_h3(
 - **Critical streams & staged framing**: HTTP/3 control, QPACK encoder, and QPACK decoder streams are critical unidirectional streams. HTTP/3 frames and capsules use [`nitori_codec`](/docs/0.1-alpha/nitori/codecs/) staged decoding so headers can be validated before reading or skipping bounded payloads.
 - **Graceful draining vs. immediate close**: `hatate_connection::ConnectionHandle` separates the two ([`hatate_connection/src/handle.rs`](https://github.com/opengensokyonet/hatate/blob/main/crates/hatate_connection/src/handle.rs#L345-L388)):
   - Call **`http.send_goaway(id)?`** to send an HTTP/3 `GOAWAY` frame on the control stream, turning away new requests at or above `id` with `H3_REQUEST_REJECTED` while allowing already-dispatched requests to drain.
-  - Call **`http.close(ErrorCode::H3_NO_ERROR)?`** to close the underlying connection layer immediately with the application error code (`ConnectionEnd::Closed`) and give `SharedConnectionDriver` a bounded timeout to finish teardown.
+  - Call **`http.close(ErrorCode::H3_NO_ERROR)?`** to close the underlying connection layer immediately with the application error code (`ConnectionEnd::Closed`) and give `ConnectionDriver` a bounded timeout to finish teardown.
 - **Extensions and omissions**: Supports optional 0-RTT requests, RFC 9220 Extended CONNECT, and RFC 9297 HTTP Datagrams. HTTP/3 server push is intentionally omitted.
 
 ## Reference

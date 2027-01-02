@@ -5,8 +5,11 @@ versions:
     label: "0.1-alpha"
     status: "preview"
     status_label: "Latest preview"
-    verified_date: "2026-12-31"
+    verified_date: "2027-01-02"
     toolchain: "nightly-2026-12-22"
+    repositories: 9
+    published_packages: 106
+    # Excludes private workspace members and the separate SNAFU dependencies.
     crates:
       nitori_snafu:
         version: "0.1.0-alpha.2"
@@ -16,43 +19,64 @@ versions:
         version: "0.1.0-alpha.1"
         source: "crates.io"
         url: "https://crates.io/crates/nitori_snafu_derive"
-      nitori:
+      sakuya_var_int:
         version: "0.1.0-alpha.2"
         source: "crates.io"
-        url: "https://crates.io/crates/nitori"
-      sakuya_var_int:
-        version: "0.1.0-alpha.1"
-        source: "crates.io"
         url: "https://crates.io/crates/sakuya_var_int"
+      nitori:
+        version: "0.1.0-alpha.3"
+        source: "crates.io"
+        packages: 22
+        umbrella: true
+        url: "https://crates.io/crates/nitori"
       kasen:
-        version: "0.1.0-alpha.1"
+        version: "0.1.0-alpha.2"
         source: "crates.io"
+        packages: 4
+        umbrella: true
         url: "https://crates.io/crates/kasen"
-      mystia:
-        version: "0.1.0-alpha.1"
+      sakuya:
+        version: "0.1.0-alpha.2"
         source: "crates.io"
-        url: "https://crates.io/crates/mystia"
+        packages: 40
+        umbrella: false
+        package: "sakuya_connection"
+        url: "https://crates.io/crates/sakuya_connection"
       iku:
-        version: "0.1.0-alpha.1"
+        version: "0.1.0-alpha.2"
         source: "crates.io"
+        packages: 10
+        umbrella: true
         url: "https://crates.io/crates/iku"
       kyouko:
-        version: "0.1.0-alpha.1"
+        version: "0.1.0-alpha.2"
         source: "crates.io"
+        packages: 3
+        umbrella: true
         url: "https://crates.io/crates/kyouko"
       kosuzu:
+        version: "0.1.0-alpha.2"
+        source: "crates.io"
+        packages: 4
+        umbrella: true
+        url: "https://crates.io/crates/kosuzu"
+      hatate:
         version: "0.1.0-alpha.1"
         source: "crates.io"
-        url: "https://crates.io/crates/kosuzu"
-      sakuya:
-        version: "main@ae1795e9"
-        source: "Git main"
-        url: "https://github.com/opengensokyonet/sakuya"
-      hatate:
-        version: "main@5ab1822"
-        source: "Git main"
-        url: "https://github.com/opengensokyonet/hatate"
+        packages: 11
+        umbrella: false
+        package: "hatate_connection"
+        url: "https://crates.io/crates/hatate_connection"
       yukari:
-        version: "main@2f65900"
-        source: "Git main"
-        url: "https://github.com/opengensokyonet/yukari"
+        version: "0.1.0-alpha.1"
+        source: "crates.io"
+        packages: 5
+        umbrella: false
+        package: "yukari_connection"
+        url: "https://crates.io/crates/yukari_connection"
+      mystia:
+        version: "0.1.0-alpha.2"
+        source: "crates.io"
+        packages: 7
+        umbrella: true
+        url: "https://crates.io/crates/mystia"

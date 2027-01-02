@@ -12,7 +12,7 @@ params:
     - nitori
 ---
 
-`nitori_hetero` (`#![no_std]`, `#![forbid(unsafe_code)]`, **`core`-only**, no `alloc`) provides canonical segmented heterogeneous lists, ordered sums, and transparent error sums. It supplies the zero-allocation, zero-vtable building blocks that power static multi-crate composition in [`nitori_driver`](/docs/0.1-alpha/nitori/drivers/), disjoint type registries in [`nitori_tlv`](/docs/0.1-alpha/nitori/codecs/tlv/), and QUIC/NAT extension wiring in `sakuya` and `yukari`.
+`nitori_hetero` (`#![no_std]`, **`core`-only**, no `alloc`) provides canonical segmented heterogeneous lists, ordered sums, and transparent error sums. It supplies the zero-allocation, zero-vtable building blocks that power static multi-crate composition in [`nitori_driver`](/docs/0.1-alpha/nitori/drivers/), disjoint type registries in [`nitori_tlv`](/docs/0.1-alpha/nitori/codecs/tlv/), and QUIC/NAT extension wiring in `sakuya` and `yukari`.
 
 ---
 

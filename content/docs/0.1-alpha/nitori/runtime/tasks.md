@@ -10,7 +10,7 @@ params:
     - nitori
 ---
 
-`nitori_runtime` (`#![forbid(unsafe_code)]`, `#![no_std]` with `core` alone when `default-features = false`) abstracts async task spawning, blocking thread-pool offload, and structured task draining, while `nitori_runtime_tokio` binds those traits to an existing Tokio runtime.
+`nitori_runtime` (`#![no_std]` with `core` alone when `default-features = false`) abstracts async task spawning, blocking thread-pool offload, and structured task draining, while `nitori_runtime_tokio` binds those traits to an existing Tokio runtime.
 
 ---
 
@@ -42,7 +42,7 @@ With the default `std` feature enabled, [`nitori_runtime/src/tracker.rs`](https:
 
 ## 2. Tokio backend (`nitori_runtime_tokio`)
 
-`nitori_runtime_tokio` (`#![forbid(unsafe_code)]`, `std`) adapts an existing Tokio runtime handle without owning or constructing a runtime ([`nitori_runtime_tokio/src/lib.rs`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_runtime_tokio/src/lib.rs)):
+`nitori_runtime_tokio` (`std`) adapts an existing Tokio runtime handle without owning or constructing a runtime ([`nitori_runtime_tokio/src/lib.rs`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_runtime_tokio/src/lib.rs)):
 
 - **`TokioRuntime::from_handle(Handle)`** / **`TokioRuntime::try_current()`** (`CurrentRuntimeError::{MissingContext, ThreadLocalDestroyed}`): wraps a `tokio::runtime::Handle` and implements `Spawn`, `SpawnBlocking`, and `Runtime`.
 - **`TokioTaskHandle<T>`** and **`TokioBlocking<T>`**: abort the underlying `tokio::task::JoinHandle` on `Drop` unless `detach()` was called, and map Tokio `JoinError` into `TaskJoinError::{Cancelled, Panicked}` (safely catching secondary panics when dropping a panic payload).

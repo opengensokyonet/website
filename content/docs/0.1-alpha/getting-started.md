@@ -13,6 +13,10 @@ params:
     - sakuya
     - hatate
     - mystia
+    - iku
+    - kyouko
+    - kosuzu
+    - yukari
 ---
 
 This guide covers release versions, Rust toolchain and MSRV requirements, installing published crates from crates.io, and running your first protocol checks from a clean Git checkout.
@@ -23,13 +27,13 @@ This guide covers release versions, Rust toolchain and MSRV requirements, instal
 All `0.1.0-alpha.*` releases are experimental previews. Public APIs, crate boundaries, and feature sets may change between alpha releases and are not yet stable production interfaces.
 {{< /callout >}}
 
-Crates roll out to [crates.io](https://crates.io/) in dependency order across three distinct installation channels:
+The nine Rust workspaces publish [106 library packages](/docs/0.1-alpha/crates/package-index/) on crates.io. Use individual packages for `sakuya`, `hatate` and `yukari`. The other six workspaces also publish [umbrella crates](/docs/0.1-alpha/crates/feature-matrix/).
 
-| Installation channel | Repositories / packages | Current version & availability |
-| --- | --- | --- |
-| **1. Published on crates.io today** | `nitori_snafu_derive` (`0.1.0-alpha.1`), `nitori_snafu` (`0.1.0-alpha.2`), and `nitori` + 21 subcrates (`0.1.0-alpha.2`) | Installable directly from crates.io today. |
-| **2. Git `main` source checkouts today** | [kasen](https://github.com/opengensokyonet/kasen), [iku](https://github.com/opengensokyonet/iku), [kyouko](https://github.com/opengensokyonet/kyouko), [kosuzu](https://github.com/opengensokyonet/kosuzu), [mystia](https://github.com/opengensokyonet/mystia), [sakuya](https://github.com/opengensokyonet/sakuya), [hatate](https://github.com/opengensokyonet/hatate), [yukari](https://github.com/opengensokyonet/yukari) | Fine-grained subcrates only (`version = "0.0.0"`, `publish = false`); top-level umbrella crates are **not** yet on `main`. |
-| **3. Upcoming `0.1.0-alpha.1` registry umbrellas** | Planned `kasen`, `iku`, `kyouko`, `kosuzu`, `mystia`, `sakuya`, `hatate`, `yukari` umbrellas + publishable subcrates | Targeting `0.1.0-alpha.1` on crates.io in dependency order after release-gate acceptance; **not yet installable from crates.io**. |
+- `0.1.0-alpha.3` covers `nitori` (22 packages).
+- `0.1.0-alpha.2` covers `kasen` (4), `sakuya` (40), `iku` (10), `kyouko` (3), `kosuzu` (4) and `mystia` (7).
+- `0.1.0-alpha.1` covers `hatate` (11) and `yukari` (5).
+
+The count excludes test tools, examples, benchmarks, fixtures and the separate `nitori_snafu` dependency.
 
 ## Toolchain & MSRV requirements
 
@@ -39,7 +43,7 @@ Keep the three toolchain tiers separate:
 2. **`nitori_snafu` default or `rust_1_81` features (`1.81+`):** `nitori_snafu`'s default feature set (`std`, `rust_1_81`) and any configuration enabling `rust_1_81` uses `core::error::Error`, which requires **Rust 1.81 or newer**—it does not build on Rust 1.65.
 3. **Protocol stack (`nightly-2026-12-22`):** All nine protocol repositories (`nitori`, `kasen`, `sakuya`, `iku`, `kyouko`, `kosuzu`, `hatate`, `yukari`, `mystia`) require nightly Rust and pin `nightly-2026-12-22` (`rustc 1.103.0-nightly`, Rust 2024 edition, Cargo resolver `3`) in `rust-toolchain.toml` with `rustfmt` and `clippy`. Eight of those nine repositories also include the `x86_64-unknown-none` target; **`yukari` is `std`-only and does not configure `x86_64-unknown-none`**.
 
-Nightly features used across the protocol stack include `impl_trait_in_assoc_type` (for `nitori_call` operations and `nitori_codec` implementations), `associated_type_defaults` (in `nitori_codec` and `hatate_connection`), `const_trait_impl` / `const_cmp` (in `nitori_tlv`), and `const_precise_live_drops` (in `iku_web_transport`).
+Nightly features used across the protocol stack include `impl_trait_in_assoc_type` (for `nitori_call` operations, `nitori_codec` implementations and `iku_web_transport`), `associated_type_defaults` (in `nitori_codec` and `hatate_connection`), and `const_trait_impl` / `const_cmp` (in `nitori_tlv`).
 
 ### Native build tools
 
@@ -48,9 +52,9 @@ Nightly features used across the protocol stack include `impl_trait_in_assoc_typ
 
 ---
 
-## Channel 1: Published on crates.io today (`nitori` & `nitori_snafu`)
+## Install from crates.io
 
-`nitori` and `nitori_snafu` are published at `0.1.0-alpha.2` today. You can run your first framed stream-reassembly and codec program without writing any `nitori_driver` boilerplate.
+The `nitori` umbrella defaults to `["std"]`. Select modules explicitly. For a bare-metal target, set `default-features = false` and select only compatible modules. See [Platform support](/docs/0.1-alpha/crates/platform-and-no-std/).
 
 ### 1. Create a nightly project
 
@@ -59,7 +63,7 @@ cargo new nitori-quickstart
 cd nitori-quickstart
 ```
 
-Add `rust-toolchain.toml` and `Cargo.toml` in the project root:
+Create `rust-toolchain.toml` and replace the generated `Cargo.toml` in the project root.
 
 ```toml
 # rust-toolchain.toml
@@ -75,7 +79,7 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-nitori = { version = "0.1.0-alpha.2", features = ["buffer", "io", "codec"] }
+nitori = { version = "0.1.0-alpha.3", features = ["buffer", "io", "codec"] }
 ```
 
 ### 2. Reassemble out-of-order bytes, decode, and round-trip re-encode (`src/main.rs`)
@@ -142,22 +146,27 @@ To write custom resource-lending `#[call]` operations (including `ReadLimit` and
 
 ---
 
-## Channel 2: Git `main` source checkouts today (subcrates only)
+## Add protocol libraries
 
-For protocol layers not yet published to crates.io (`kasen`, `iku`, `kyouko`, `kosuzu`, `mystia`, `sakuya`, `hatate`, `yukari`), cloning a repository directly on `main` gives you complete runnable loopback tests and examples without setting up external containers or sibling checkouts.
+Choose the packages you need. For example, these dependencies provide QUIC connection types, the HTTP/3 adapter, address discovery and the MOQT WebTransport adapter. The [protocol guides](/docs/0.1-alpha/guides/) explain how to drive each layer.
 
-{{< callout type="warning" >}}
-**Do not mix crates.io `nitori_*` with Git `main` protocol crates:**
-- `nitori`'s `main` branch is already published at `0.1.0-alpha.2` and resolves `nitori_snafu` from crates.io (`nitori/Cargo.toml:75`).
-- The eight protocol repositories on Git `main` currently contain fine-grained subcrates only (`version = "0.0.0"`, `publish = false`, **no** top-level umbrella crates yet) and pin specific upstream Git revisions of `nitori_*` and sibling repositories in `Cargo.toml` / `Cargo.lock`.
-- Mixing crates.io `nitori_*` (`0.1.0-alpha.2`) with Git `main` protocol subcrates in one project causes Cargo to compile two distinct copies of `nitori_*` from different sources, producing incompatible duplicate trait identities (`nitori_io::Read`, `nitori_codec::DecodeOn`, etc.). Keep every crate in a Git `main` experiment on one consistent source and revision.
-{{< /callout >}}
+```toml
+[dependencies]
+sakuya_connection = "0.1.0-alpha.2"
+hatate_quic_sakuya = "0.1.0-alpha.1"
+yukari_address_discovery = "0.1.0-alpha.1"
+mystia = { version = "0.1.0-alpha.2", features = ["transport-hatate"] }
+```
+
+## Run repository examples
+
+Clone a repository to run its tests or examples. Start each checkout in a fresh directory.
 
 ### Fast first exchanges (no Docker required)
 
 1. **QUIC v1 and v1→v2 negotiated transfer (`sakuya`, requires Bash and OpenSSL):**
    ```sh
-   git clone https://github.com/opengensokyonet/sakuya.git
+   git clone https://github.com/opengensokyonet/sakuya
    cd sakuya
    cargo test --locked -p sakuya_interop --lib loopback
    ```
@@ -165,23 +174,23 @@ For protocol layers not yet published to crates.io (`kasen`, `iku`, `kyouko`, `k
 
 2. **HTTP/3 + WebTransport in-memory self-test (`hatate`, requires OpenSSL 3, C compiler, CMake):**
    ```sh
-   git clone https://github.com/opengensokyonet/hatate.git
+   git clone https://github.com/opengensokyonet/hatate
    cd hatate
    cargo run --locked -p hatate_quic_sakuya --example browser_interop -- --self-test-memory
    ```
    Source: [`crates/hatate_quic_sakuya/examples/browser_interop.rs`](https://github.com/opengensokyonet/hatate/blob/main/crates/hatate_quic_sakuya/examples/browser_interop.rs). Exercises HTTP/3 requests and WebTransport streams/datagrams over an in-memory QUIC network (pass `--self-test` instead to run over loopback UDP).
 
-3. **Checked HTTP URIs and Structured Fields (`iku_uri`, `iku_semantics`, `iku_structured_fields` on Git `main`):**
+3. **Checked HTTP URIs and Structured Fields (`iku_uri`, `iku_semantics`, `iku_structured_fields`):**
 
-   On `iku`'s `main` branch, run the workspace unit tests directly:
+   Run the workspace unit tests directly:
 
    ```sh
-   git clone https://github.com/opengensokyonet/iku.git
+   git clone https://github.com/opengensokyonet/iku
    cd iku
    cargo test --locked -p iku_uri -p iku_semantics -p iku_structured_fields
    ```
 
-   > **Example type: Integration excerpt** — uses the fine-grained subcrates present on [`iku` Git `main`](https://github.com/opengensokyonet/iku) (`iku_uri`, `iku_semantics`, `iku_structured_fields`), inside a function returning `Result<(), Box<dyn core::error::Error>>`.
+   > **Example type: Integration excerpt** — uses the fine-grained subcrates from [`iku`](https://github.com/opengensokyonet/iku) (`iku_uri`, `iku_semantics`, `iku_structured_fields`), inside a function returning `Result<(), Box<dyn core::error::Error>>`.
 
    ```rust
    use iku_semantics::{field::FieldValue, target::TargetUri};
@@ -217,10 +226,10 @@ For protocol layers not yet published to crates.io (`kasen`, `iku`, `kyouko`, `k
 
 ### Running repository check suites and local API docs
 
-Inside any cloned repository on `main`:
+To check Nitori from a fresh checkout, run the following commands.
 
 ```sh
-git clone https://github.com/opengensokyonet/nitori.git
+git clone https://github.com/opengensokyonet/nitori
 cd nitori
 cargo fetch --locked
 scripts/check.sh
@@ -231,26 +240,14 @@ Each repository's `scripts/check.sh` verifies its own check matrix (formatting, 
 
 ---
 
-## Channel 3: Upcoming `0.1.0-alpha.1` registry umbrellas (not yet on crates.io)
-
-Top-level umbrella crates (`kasen`, `iku`, `kyouko`, `kosuzu`, `mystia`, `sakuya`, `hatate`, `yukari`) and their publishable fine-grained subcrates are targeting `0.1.0-alpha.1` on crates.io in dependency order after this release-verification cycle completes. Until they are published:
-
-- Do **not** add `kasen = "0.1.0-alpha.1"`, `iku = "0.1.0-alpha.1"`, or other unreleased `0.1.0-alpha.1` protocol umbrellas to `Cargo.toml` expecting registry resolution.
-- Use Channel 1 (`nitori` / `nitori_snafu` `0.1.0-alpha.2`) for crates.io experiments, or Channel 2 (cloning a repository on Git `main` and using its fine-grained subcrates) for full protocol stacks.
-- See [Feature Matrix](/docs/0.1-alpha/crates/feature-matrix/) for the planned umbrella feature flags and [Package Index](/docs/0.1-alpha/crates/package-index/) for the exact separation between Git `main` workspace members, planned crates.io packages, and umbrella re-exported modules.
-
----
-
 ## Runnable entry points by repository
 
-| Goal | Repository | Direct source / runnable entry point | Guide |
-| --- | --- | --- | --- |
-| Resource-lending calls, codecs, TLV, drivers | [nitori](https://github.com/opengensokyonet/nitori) | [`examples/data-frame-codec`](https://github.com/opengensokyonet/nitori/tree/main/examples/data-frame-codec), [`crates/nitori_io/examples/limited_read`](https://github.com/opengensokyonet/nitori/tree/main/crates/nitori_io/examples/limited_read), [`crates/nitori_driver/tests/walkthrough.rs`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_driver/tests/walkthrough.rs) | [Nitori Foundations](/docs/0.1-alpha/nitori/) |
-| TLS 1.3 handshakes and authenticated streams | [kasen](https://github.com/opengensokyonet/kasen) | [`crates/kasen_record/tests/records/endpoints.rs`](https://github.com/opengensokyonet/kasen/blob/main/crates/kasen_record/tests/records/endpoints.rs), [`crates/kasen_record/tests/records/interop.rs`](https://github.com/opengensokyonet/kasen/blob/main/crates/kasen_record/tests/records/interop.rs) | [Protocol Guides](/docs/0.1-alpha/guides/) |
-| QUIC v1/v2 endpoints, streams, and extensions | [sakuya](https://github.com/opengensokyonet/sakuya) | [`crates/sakuya_interop/src/loopback.rs`](https://github.com/opengensokyonet/sakuya/blob/main/crates/sakuya_interop/src/loopback.rs), [`crates/sakuya_var_int/tests/tlv.rs`](https://github.com/opengensokyonet/sakuya/blob/main/crates/sakuya_var_int/tests/tlv.rs) | [Protocol Guides](/docs/0.1-alpha/guides/) |
-| Shared HTTP semantics, structured fields, capsules | [iku](https://github.com/opengensokyonet/iku) | [`crates/iku_capsule/src/lib.rs`](https://github.com/opengensokyonet/iku/blob/main/crates/iku_capsule/src/lib.rs), [`crates/iku_structured_fields/src/lib.rs`](https://github.com/opengensokyonet/iku/blob/main/crates/iku_structured_fields/src/lib.rs) | [Protocol Guides](/docs/0.1-alpha/guides/) |
-| HTTP/1.0 and HTTP/1.1 connections | [kyouko](https://github.com/opengensokyonet/kyouko) | [`crates/kyouko_connection/tests/exchanges.rs`](https://github.com/opengensokyonet/kyouko/blob/main/crates/kyouko_connection/tests/exchanges.rs), [`crates/kyouko_connection/tests/https.rs`](https://github.com/opengensokyonet/kyouko/blob/main/crates/kyouko_connection/tests/https.rs) | [Protocol Guides](/docs/0.1-alpha/guides/) |
-| HTTP/2 connections, HPACK, Extended CONNECT | [kosuzu](https://github.com/opengensokyonet/kosuzu) | [`crates/kosuzu_connection/tests/https2/exchange.rs`](https://github.com/opengensokyonet/kosuzu/blob/main/crates/kosuzu_connection/tests/https2/exchange.rs) | [Protocol Guides](/docs/0.1-alpha/guides/) |
-| HTTP/3, QPACK, and WebTransport | [hatate](https://github.com/opengensokyonet/hatate) | [`crates/hatate_quic_sakuya/examples/browser_interop/`](https://github.com/opengensokyonet/hatate/tree/main/crates/hatate_quic_sakuya/examples/browser_interop), [`verification/h3-interop/`](https://github.com/opengensokyonet/hatate/tree/main/verification/h3-interop) | [Protocol Guides](/docs/0.1-alpha/guides/) |
-| NAT traversal and hole punching over Multipath QUIC | [yukari](https://github.com/opengensokyonet/yukari) | [`crates/yukari_memory_network/tests/hole_punching/lifecycle.rs`](https://github.com/opengensokyonet/yukari/blob/main/crates/yukari_memory_network/tests/hole_punching/lifecycle.rs), [`crates/yukari_udp_network/src/field.rs`](https://github.com/opengensokyonet/yukari/blob/main/crates/yukari_udp_network/src/field.rs) | [Protocol Guides](/docs/0.1-alpha/guides/) |
-| Media over QUIC Transport (`draft-23`) | [mystia](https://github.com/opengensokyonet/mystia) | [`crates/mystia_session/tests/session.rs`](https://github.com/opengensokyonet/mystia/blob/main/crates/mystia_session/tests/session.rs), [`crates/mystia_transport_memory/src/lib.rs`](https://github.com/opengensokyonet/mystia/blob/main/crates/mystia_transport_memory/src/lib.rs) | [Protocol Guides](/docs/0.1-alpha/guides/) |
+- Resource-lending calls, codecs, TLV, drivers in [nitori](https://github.com/opengensokyonet/nitori) — [`examples/data-frame-codec`](https://github.com/opengensokyonet/nitori/tree/main/examples/data-frame-codec), [`crates/nitori_io/examples/limited_read`](https://github.com/opengensokyonet/nitori/tree/main/crates/nitori_io/examples/limited_read), [`crates/nitori_driver/tests/walkthrough.rs`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_driver/tests/walkthrough.rs)
+- TLS 1.3 handshakes and authenticated streams in [kasen](https://github.com/opengensokyonet/kasen) — [`crates/kasen_record/tests/records/endpoints.rs`](https://github.com/opengensokyonet/kasen/blob/main/crates/kasen_record/tests/records/endpoints.rs), [`crates/kasen_record/tests/records/interop.rs`](https://github.com/opengensokyonet/kasen/blob/main/crates/kasen_record/tests/records/interop.rs)
+- QUIC v1/v2 endpoints, streams, and extensions in [sakuya](https://github.com/opengensokyonet/sakuya) — [`crates/sakuya_interop/src/loopback.rs`](https://github.com/opengensokyonet/sakuya/blob/main/crates/sakuya_interop/src/loopback.rs), [`crates/sakuya_var_int/tests/tlv.rs`](https://github.com/opengensokyonet/sakuya/blob/main/crates/sakuya_var_int/tests/tlv.rs)
+- Shared HTTP semantics, structured fields, capsules in [iku](https://github.com/opengensokyonet/iku) — [`crates/iku_capsule/src/lib.rs`](https://github.com/opengensokyonet/iku/blob/main/crates/iku_capsule/src/lib.rs), [`crates/iku_structured_fields/src/lib.rs`](https://github.com/opengensokyonet/iku/blob/main/crates/iku_structured_fields/src/lib.rs)
+- HTTP/1.0 and HTTP/1.1 connections in [kyouko](https://github.com/opengensokyonet/kyouko) — [`crates/kyouko_connection/tests/exchanges.rs`](https://github.com/opengensokyonet/kyouko/blob/main/crates/kyouko_connection/tests/exchanges.rs), [`crates/kyouko_connection/tests/https.rs`](https://github.com/opengensokyonet/kyouko/blob/main/crates/kyouko_connection/tests/https.rs)
+- HTTP/2 connections, HPACK, Extended CONNECT in [kosuzu](https://github.com/opengensokyonet/kosuzu) — [`crates/kosuzu_connection/tests/https2/exchange.rs`](https://github.com/opengensokyonet/kosuzu/blob/main/crates/kosuzu_connection/tests/https2/exchange.rs)
+- HTTP/3, QPACK, and WebTransport in [hatate](https://github.com/opengensokyonet/hatate) — [`crates/hatate_quic_sakuya/examples/browser_interop/`](https://github.com/opengensokyonet/hatate/tree/main/crates/hatate_quic_sakuya/examples/browser_interop), [`verification/h3-interop/`](https://github.com/opengensokyonet/hatate/tree/main/verification/h3-interop)
+- NAT traversal and hole punching over Multipath QUIC in [yukari](https://github.com/opengensokyonet/yukari) — [`crates/yukari_memory_network/tests/hole_punching/lifecycle.rs`](https://github.com/opengensokyonet/yukari/blob/main/crates/yukari_memory_network/tests/hole_punching/lifecycle.rs), [`crates/yukari_udp_network/src/field.rs`](https://github.com/opengensokyonet/yukari/blob/main/crates/yukari_udp_network/src/field.rs)
+- Media over QUIC Transport (`draft-23`) in [mystia](https://github.com/opengensokyonet/mystia) — [`crates/mystia_session/tests/session.rs`](https://github.com/opengensokyonet/mystia/blob/main/crates/mystia_session/tests/session.rs), [`crates/mystia_transport_memory/src/lib.rs`](https://github.com/opengensokyonet/mystia/blob/main/crates/mystia_transport_memory/src/lib.rs)

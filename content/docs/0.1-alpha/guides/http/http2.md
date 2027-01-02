@@ -15,24 +15,24 @@ params:
 
 ## What you will build
 
-Compress repeated HTTP/2 headers via HPACK while protecting secrets with `FieldIndexing::Never`, then multiplex concurrent slow and fast streams over `kasen_record::TlsStream` while polling `SharedConnectionDriver`, handling `Control::Trailers`, and draining cleanly on `GOAWAY`.
+Compress repeated HTTP/2 headers via HPACK while protecting secrets with `FieldIndexing::Never`, then multiplex concurrent slow and fast streams over `kasen_record::TlsStream` while polling `ConnectionDriver`, handling `Control::Trailers`, and draining cleanly on `GOAWAY`.
 
 ## Requirements
 
-- **Repository**: [github.com/opengensokyonet/kosuzu](https://github.com/opengensokyonet/kosuzu) (`kosuzu_wire`, `kosuzu_hpack`, `kosuzu_connection`, `#![forbid(unsafe_code)]`, `no_std + alloc`, opt-in `std`; `kosuzu 0.1.0-alpha.1` umbrella crate with `default = ["wire", "hpack", "connection"]`).
+- [kosuzu](https://github.com/opengensokyonet/kosuzu) `0.1.0-alpha.2` provides four packages. The `kosuzu` umbrella enables `std`, `wire`, `hpack` and `connection` by default.
 - **Toolchain**: Nightly Rust (`nightly-2026-12-22`, Rust 2024 edition).
-- **Runtime model**: One `SharedConnectionDriver` owns or borrows the duplex stream (`&mut TlsStream` or owned) and **must be polled concurrently** with `ConnectionHandle` stream tasks. Single-threaded hosts wrap `ConnectionDriver` in `Rc<RefCell<_>>`; multi-threaded hosts enable `kosuzu`'s `std` feature for `Arc<Mutex<_>>`.
+- `Connection` stores the duplex stream and protocol state. Its `DriverHost` allows one `ConnectionDriver`. Wrap the connection in `Rc<RefCell<_>>` or `Arc<Mutex<_>>`, claim the driver first, then create `ConnectionHandle` and poll the driver concurrently with application tasks.
 
 ## 1. HPACK dynamic table reuse and `Never` indexing
 
 Keep one `Encoder` and one `Decoder` per HTTP/2 connection. Encoding the same business headers twice compresses the repeated non-sensitive header via the dynamic table (`second_block.len() < first_block.len()`) while preserving `FieldIndexing::Never` on `authorization`.
 
-> **Example type: Runnable example** — targets the `kosuzu 0.1.0-alpha.1` umbrella release; on Git `main` subcrates, depend on `kosuzu_hpack` from `https://github.com/opengensokyonet/kosuzu` and align `iku_semantics` to the same revision so both crates share one `FieldIndexing` type, replacing `kosuzu::hpack` with `kosuzu_hpack`. Run with `cargo run` (exits 0 and prints the encoded block sizes).
+> **Runnable example** — Use the dependencies below and run `cargo run` from the project root to print the encoded block sizes.
 
 ```toml
 [dependencies]
-kosuzu = "0.1.0-alpha.1"
-iku_semantics = "0.1.0-alpha.1"
+kosuzu = "0.1.0-alpha.2"
+iku_semantics = "0.1.0-alpha.2"
 ```
 
 ```rust
@@ -71,9 +71,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## 2. Multiplexed streams, trailers, and `GOAWAY` draining
 
+For this excerpt, also add `bytes = "1"`, `futures-util = "0.3"` and `kasen_record = "0.1.0-alpha.2"` to your dependencies.
+
 Notice four API details in `kosuzu_connection`:
 
-- **Concurrent driver polling**: `SharedConnectionDriver` must be polled concurrently with your application task (for example via `futures_util::future::join(driver, app_task)`).
+- **Concurrent driver polling**: `ConnectionDriver` must be polled concurrently with your application task (for example via `futures_util::future::join(driver, app_task)`).
 - **Owned `Field<Bytes>` on `send_headers`**: `SendEnd::send_headers` takes `&[Field]` (which defaults to `Field<Bytes>`), whereas `Field::new` creates borrowed `Field<&[u8]>`.
 - **Trailers arrive as `Event::Headers` with `Control::Trailers`**: `kosuzu_connection::Event` has only `Headers(Box<Headers>)` and `Data(Vec<u8>)`; trailers are distinguished by `Control::Trailers` ([`kosuzu_connection/src/state.rs`](https://github.com/opengensokyonet/kosuzu/blob/main/crates/kosuzu_connection/src/state.rs#L80-L85), [`message.rs`](https://github.com/opengensokyonet/kosuzu/blob/main/crates/kosuzu_connection/src/message.rs#L40-L49)).
 - **Explicit `RequestControl` trait import**: Import `iku_semantics::head::RequestControl` to call `req.method()`.
@@ -85,7 +87,7 @@ use bytes::Bytes;
 use futures_util::future::join;
 use iku_semantics::{field::FieldIndexing, head::RequestControl, method::Method};
 use kosuzu::connection::{
-    ConnectionDriver, ConnectionHandle, Control, Event, OpenRequestError, SharedConnectionDriver,
+    Connection, ConnectionDriver, ConnectionHandle, Control, Event, OpenRequestError,
 };
 use kosuzu::hpack::Field;
 use kosuzu::wire::Role;
@@ -109,13 +111,13 @@ fn request_fields(method: &'static [u8]) -> [Field; 4] {
 }
 
 // Client side: borrow `&mut tls` until the HTTP/2 driver finishes, then send TLS close_notify.
-let cell = Rc::new(RefCell::new(ConnectionDriver::with_part(
+let cell = Rc::new(RefCell::new(Connection::with_part(
     Role::Client,
     &mut tls,
     (),
 )));
-let driver = SharedConnectionDriver::new(cell.clone())?;
-let client = ConnectionHandle::new(cell);
+let driver = ConnectionDriver::new(cell.clone())?;
+let client = ConnectionHandle::new(cell)?;
 
 let client_work = async {
     let result: Result<(), Box<dyn std::error::Error>> = async {
@@ -189,7 +191,7 @@ tls.shutdown().await?;
 ## Flow control, shutdown, and extensions
 
 - **Bounded send queueing**: `SendEnd::send_data` commits each chunk into a bounded two-item output queue once space is available; slice large uploads into bounded chunks to cap local send memory.
-- **Graceful draining**: Call `send_goaway()` to reject new streams (`OpenRequestError::Draining`) while letting active streams finish. Wait for `SharedConnectionDriver` to return `ConnectionEnd::Drained` (or `Eof`) before calling `tls.shutdown().await?`, and drain any peer reciprocal `GOAWAY` bytes before TLS EOF.
+- **Graceful draining**: Call `send_goaway()` to reject new streams (`OpenRequestError::Draining`) while letting active streams finish. Wait for `ConnectionDriver` to return `ConnectionEnd::Drained` (or `Eof`) before calling `tls.shutdown().await?`, and drain any peer reciprocal `GOAWAY` bytes before TLS EOF.
 - **Extensions**: Supports opt-in RFC 8441 Extended CONNECT (`SETTINGS_ENABLE_CONNECT_PROTOCOL`) and legacy `h2c` upgrade (`kosuzu_connection::h2c`).
 
 ## Reference

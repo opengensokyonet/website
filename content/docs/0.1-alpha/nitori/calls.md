@@ -43,7 +43,7 @@ In standard async Rust, `Future::poll` receives only `Context<'_>`. A future mus
 
 > **Example type: Runnable example** — from [`nitori/examples/data-frame-codec/src/current_codec.rs`](https://github.com/opengensokyonet/nitori/blob/main/examples/data-frame-codec/src/current_codec.rs) and [`src/current_codec/tests.rs`](https://github.com/opengensokyonet/nitori/blob/main/examples/data-frame-codec/src/current_codec/tests.rs).
 >
-> **Dependencies:** `nitori_call = "0.1.0-alpha.2"`, `nitori_io = "0.1.0-alpha.2"`, `snafu = { package = "nitori_snafu", version = "0.1.0-alpha.2", default-features = false, features = ["rust_1_81"] }`, `futures-core = "0.3"`. Because `#[call]` expands to `::nitori_call`, depend on `nitori_call` directly.
+> **Dependencies:** `nitori_call = "0.1.0-alpha.3"`, `nitori_io = "0.1.0-alpha.3"`, `snafu = { package = "nitori_snafu", version = "0.1.0-alpha.2", default-features = false, features = ["rust_1_81"] }`, `futures-core = "0.3"`. Because `#[call]` expands to `::nitori_call`, depend on `nitori_call` directly.
 
 This parser reads a QUIC-style variable-length integer frame type and length, rejects non-DATA frame types, and yields payload chunks up to `chunk_size` bytes without buffering the full payload or consuming the next frame:
 

@@ -33,8 +33,8 @@ Each capability trait generates a one-step operation matching a single poll of t
   Reads one homogeneous-metadata segment into `dest`. An empty `dest` still reaches the host; `Ok(None)` on a **non-empty** `dest` signals EOF.
 - **Read an owned chunk — `io.read_chunk(max)`** (`read_chunk::ReadChunk`) → `Result<Option<ChunkSegment<F::Chunk, M>>, E>`
   Takes `max: NonZeroUsize` and returns one chunk, stopping where metadata changes.
-- **Skip bytes — `io.skip(max)`** (`skip::Skip`) → `Result<Option<F::Count>, E>`
-  Skips up to `max: Min<F::Count, Output = F::Count> + Clone` (such as `usize`, `u64`, or `Infinite`).
+- **Skip bytes — `io.skip(max)`** (`skip::Skip`) → `Result<Option<usize>, E>`
+  The maximum and the returned count are both `usize`. Only a zero maximum can yield `Some(0)`. Even then, the host may report EOF (`None`) or an error.
 - **Query EOF or remaining length — `io.at_end()` / `io.remaining_len()`** (`at_end::AtEnd` / `exact_len::ExactLen`) → `Result<bool, RErr>` / `Result<F::Length, RErr>`
   Non-consuming source queries. Async-only (`#[capability]`, no `sync_*` host methods).
 - **Write bytes — `io.write(&mut input, &opts)`** (`write::Write`) → `Result<Option<WriteSegment<R>>, E>`
@@ -67,8 +67,8 @@ Each capability trait generates a one-step operation matching a single poll of t
   Writes a fixed `[u8; N]` array in full.
 - **`io.write_le(val, opts)` / `io.write_be(val, opts)`** (`calls::WriteLe<T>` / `calls::WriteBe<T>`) → `Result<R, WriteLeError<E>>` / `WriteBeError<E>`
   Encodes any of the 14 `EndianValue` primitives and writes all bytes; requires `R: Combine`.
-- **`io.skip_exact(len)`** (`calls::SkipExact`) → `Result<(), SkipExactError<E, Count>>`
-  Skips exactly `len` bytes; on early EOF, `SkipExactError` carries the non-zero `SkipRemainder<Count>` (`remaining()`).
+- **`io.skip_exact(len)`** (`calls::SkipExact`) → `Result<(), SkipExactError<E, L>>`
+  A budget `L: ByteLength` can exceed `usize::MAX`. Each poll requests at most `usize::MAX` bytes. A zero budget completes without polling. On EOF or failure, `remaining()` reports the positive remainder in the original length type.
 - **`io.skip_to_end()`** (`calls::SkipToEnd`) → `Result<(), E>`
   Discards bytes until EOF.
 
@@ -126,7 +126,7 @@ Every derived operation defines its own SNAFU-backed error enum/struct with cond
 
 > **Example type: Runnable example** — combines `read_be` / `write_be`, `MergedMetadata`, `ReadLimit`, `skip_exact`, `WriteLimit`, `MappedOptions` (`FixedOptions` + custom `MapOptions`), and `calls::copy_chunks`. Verified with `cargo run` on `nightly-2026-12-22`.
 >
-> **Dependencies:** `bytes = "1"`, `nitori_call = "0.1.0-alpha.2"`, `nitori_io = "0.1.0-alpha.2"`, `snafu = { package = "nitori_snafu", version = "0.1.0-alpha.2", default-features = false, features = ["rust_1_81"] }`.
+> **Dependencies:** `bytes = "1"`, `nitori_call = "0.1.0-alpha.3"`, `nitori_io = "0.1.0-alpha.3"`, `snafu = { package = "nitori_snafu", version = "0.1.0-alpha.2", default-features = false, features = ["rust_1_81"] }`.
 
 This example parses a big-endian frame `[id: u16][body_len: u16][pad_len: u16][pad][payload]` from a source whose segments carry 0-RTT metadata (`Early(bool)`), merges header metadata with `MergedMetadata`, bounds and skips padding with `ReadLimit` + `skip_exact`, rewrites the frame header at `Priority(0)` under a shared `WriteLimit`, and copies payload chunks through `MappedOptions` so 0-RTT and 1-RTT segments keep distinct downstream priorities—then proves that exceeding `WriteLimit` reports `CopyChunksError::WriteZero` with the exact byte count copied before exhaustion:
 
@@ -239,11 +239,10 @@ impl ReadChunk for TaggedSource {
 }
 
 impl Skip for TaggedSource {
-    type Count = usize;
-    fn poll_skip<'v, M: nitori_io::Min<usize, Output = usize> + Clone>(
+    fn poll_skip<'v>(
         host: Pin<&mut Self::ReceiverView<'v>>,
         _: &mut Context<'_>,
-        maximum: M,
+        maximum: usize,
     ) -> Poll<Result<Option<usize>, !>>
     where
         Self: 'v,
@@ -259,7 +258,7 @@ impl Skip for TaggedSource {
         let Some((head, _)) = queue.front_mut() else {
             return Poll::Ready(Ok(None));
         };
-        let n = nitori_io::Min::min(maximum, head.len());
+        let n = maximum.min(head.len());
         *head = &head[n..];
         if head.is_empty() {
             queue.pop_front();
@@ -332,7 +331,7 @@ async fn forward_frame<R, W>(
     out_budget: usize,
 ) -> Result<FrameSummary, ForwardError<R::Error, W::Error>>
 where
-    R: ReadChunk<Metadata = Early> + Skip<Count = usize>,
+    R: ReadChunk<Metadata = Early> + Skip,
     W: Write<Priority, Report = ()>,
 {
     // 1. Parse big-endian header fields while merging their Early metadata.

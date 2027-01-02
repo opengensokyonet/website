@@ -3,7 +3,7 @@ title: "Protocol Guides"
 linkTitle: "Protocol Guides"
 weight: 40
 sidebar:
-  open: true
+  open: false
 aliases:
   - /docs/guides/
 params:
@@ -20,24 +20,11 @@ params:
 
 These guides walk through integrating each protocol layer in the Open Gensokyo Network stack—covering dependencies, task ownership, connection lifecycles, failure handling, and extension boundaries. For package catalogs, Cargo feature flags, and `no_std` support matrices, see the [Crate Reference](/docs/0.1-alpha/crates/package-index/). For shared borrow-lending, codec, buffer, and driver primitives, see [Nitori Foundations](/docs/0.1-alpha/nitori/).
 
-## Installation channels
+## Installation
 
-Protocol crates in this stack currently sit across three distinct distribution channels—do not mix `crates.io` releases with Git `main` checkouts that still pin an earlier `nitori` revision:
-
-1. **Published on `crates.io` today (foundation layer)**: `nitori` / `nitori_*` and `nitori_snafu` (`0.1.0-alpha.2`).
-2. **Current Git `main` checkouts (protocol subcrates)**: Existing protocol subcrates in each repository's `main` branch (`kasen_*`, `iku_*`, `kyouko_*`, `kosuzu_*`, `mystia_*`, `sakuya_*`, `yukari_*`, and `hatate_*`). Keep all workspace/consumer dependencies aligned on the same Git source revision to avoid duplicate-crate trait mismatches.
-3. **Upcoming `0.1.0-alpha.1` protocol umbrella crates (not yet merged to Git `main` or published to `crates.io`)**: First-wave umbrella crates (`kasen`, `iku`, `kyouko`, `kosuzu`, `mystia`, currently in release preparation) and planned second-wave umbrella crates (`sakuya`, `yukari`, `hatate`). Examples that import umbrella paths (such as `kasen::...`, `iku::...`, `kosuzu::...`, or `mystia::...`) target those upcoming `0.1.0-alpha.1` releases; see each guide's requirements for the equivalent Git `main` subcrates.
+The nine Rust workspaces publish [106 library packages](/docs/0.1-alpha/crates/package-index/) on crates.io. Use individual packages for `sakuya`, `hatate` and `yukari`. The other six workspaces also publish [umbrella crates](/docs/0.1-alpha/crates/feature-matrix/). See [Getting Started](/docs/0.1-alpha/getting-started/) for the toolchain and dependency versions.
 
 ## Guide overview
-
-| Guide | Primary repositories | What you build | Availability |
-| --- | --- | --- | --- |
-| [TLS 1.3](/docs/0.1-alpha/guides/tls/) | `kasen` | Authenticated TLS 1.3 record streams with OS or custom trust, HTTP/1.1 & HTTP/2 handoff, and QUIC-TLS integration. | Subcrates on Git `main`; `kasen 0.1.0-alpha.1` umbrella upcoming |
-| [QUIC Transport](/docs/0.1-alpha/guides/quic/) | `sakuya` | Local v1 and v1-to-v2 compatible negotiation loopback transfer, endpoint/admission wiring, streams, datagrams, and per-path recovery. | Subcrates on Git `main`; `sakuya 0.1.0-alpha.1` umbrella planned |
-| [NAT Traversal](/docs/0.1-alpha/guides/nat-traversal/) | `yukari` | Multipath QUIC UDP hole punching with QAD external address discovery and verified fallback to a retained forwarder path. | Subcrates on Git `main`; `yukari 0.1.0-alpha.1` umbrella planned |
-| [HTTP](/docs/0.1-alpha/guides/http/) | `iku`, `kyouko`, `kosuzu`, `hatate` | Shared HTTP semantics and capsules, persistent HTTP/1.1, multiplexed HTTP/2 with HPACK, and HTTP/3 with QPACK. | Subcrates on Git `main`; `iku`/`kyouko`/`kosuzu` `0.1.0-alpha.1` upcoming, `hatate` planned |
-| [WebTransport](/docs/0.1-alpha/guides/webtransport/) | `hatate`, `iku` | Nine-step WebTransport over HTTP/3 (`draft-ietf-webtrans-http3-17`) integration with streams, datagrams, capsules, and dual-driver polling. | Subcrates on Git `main`; `hatate` `0.1.0-alpha.1` planned |
-| [Media over QUIC](/docs/0.1-alpha/guides/media-over-quic/) | `mystia` | Bidirectional MOQT `draft-23` session over in-memory transport with subgroups, datagrams, independent `PUBLISH_NAMESPACE` offers, and window backpressure. | Subcrates on Git `main`; `mystia 0.1.0-alpha.1` umbrella upcoming (Raw QUIC & WT adapters planned) |
 
 {{< cards >}}
   {{< card link="tls" title="TLS 1.3 (kasen)" subtitle="Separate record-stream and QUIC-TLS profiles, certificate verification, ALPN handoff, and post-handshake lifecycle." >}}
@@ -45,7 +32,7 @@ Protocol crates in this stack currently sit across three distinct distribution c
   {{< card link="nat-traversal" title="NAT Traversal (yukari)" subtitle="Multipath QUIC hole punching, QAD observation, direct-path probing, and fallback to a retained forwarder path." >}}
   {{< card link="http" title="HTTP (iku, kyouko, kosuzu, hatate)" subtitle="Version-independent semantics & capsules, persistent HTTP/1.1, multiplexed HTTP/2 + HPACK, and HTTP/3 + QPACK." >}}
   {{< card link="webtransport" title="WebTransport (hatate)" subtitle="WebTransport over HTTP/3 sessions, Extended CONNECT admission, dual-driver polling, streams, datagrams, and capsules." >}}
-  {{< card link="media-over-quic" title="Media over QUIC (mystia)" subtitle="Transport-neutral MOQT draft-23 sessions, PUBLISH_NAMESPACE, staged object I/O, and credit bounds." >}}
+  {{< card link="media-over-quic" title="Media over QUIC (mystia)" subtitle="MOQT draft-23 over raw QUIC, WebTransport and memory, with staged object I/O and credit limits." >}}
 {{< /cards >}}
 
 ## Example classification contract

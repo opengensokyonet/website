@@ -25,7 +25,7 @@ params:
 
 ## 1. Byte cursors, joining, and zero-copy prefix splits (`nitori_bytes`)
 
-`nitori_bytes` (`#![no_std]` with `alloc`, `#![forbid(unsafe_code)]`) operates on byte storage whose ownership is already decided, exposing three focused traits ([`nitori_bytes/src/lib.rs`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_bytes/src/lib.rs)):
+`nitori_bytes` (`#![no_std]` with `alloc`) operates on byte storage whose ownership is already decided, exposing three focused traits ([`nitori_bytes/src/lib.rs`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_bytes/src/lib.rs)):
 
 ### Independent read cursors (`AsBuf`, `BytesCursor`)
 

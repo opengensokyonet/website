@@ -25,7 +25,7 @@ params:
 - **Whole vs. staged payloads:**
   - `Tlv<T, L, V>` decodes `V` as `Whole<V>` through `BoundedPayload::decode_to_end`, rejecting any unread trailing payload bytes (`DecodeToEndError::Unread { left }`).
   - `Tlv<T, L, BoundedPayload<S, ...>>` retains the underlying source inside the decoded envelope so endpoints can stream large payloads or skip unknown types (`payload.finish().await`) and intermediaries can forward them verbatim.
-- **Compile-time disjoint type registries:** `TypePart`, `ClaimedValues`, and `TypeSet` verify at compile time (`const` assertions via `CLAIMS_VALID`) that independent extension crates do not claim overlapping TLV type code points or ranges.
+- **Compile-time checks** — Each `TypePart` describes its ranges with `ClaimedValues`. Evaluating `TypeSet::CLAIMED` asserts that the ranges are disjoint. The generated `to_raw` and `try_from_raw` paths also assert this at compile time. Overlap fails compilation even if the caller never inspects `CLAIMS_VALID`. Unknown input values remain a separate decoding concern.
 - **No write rollback:** on encode, header fields write with their own options and the payload writes into a bounded sink (`encode_payload`); `TlvOutput` separates the header write report from the payload output. Cancellation or error never rolls back bytes already accepted by the sink.
 
 ---
@@ -34,7 +34,7 @@ params:
 
 > **Example type: Integration excerpt** — adapted from [`sakuya/crates/sakuya_var_int/tests/tlv.rs:27–91, 442–499`](https://github.com/opengensokyonet/sakuya/blob/main/crates/sakuya_var_int/tests/tlv.rs).
 >
-> **Dependencies & source alignment:** Run the full test suite inside a cloned [`sakuya`](https://github.com/opengensokyonet/sakuya) Git `main` checkout (`cargo test --locked -p sakuya_var_int --test tlv`), or wait until `sakuya_var_int` is published to crates.io (`0.1.0-alpha.1`) so `nitori_call`, `nitori_codec`, `nitori_io`, `nitori_tlv`, and `sakuya_var_int` all resolve from crates.io. **Do not mix crates.io `nitori_*` (`0.1.0-alpha.2`) with Git `main` `sakuya_var_int`** (which currently pins an earlier Git revision of `nitori_*` at `0.0.0`), or Cargo will produce duplicate trait identities across sources.
+> Use `sakuya_var_int` `0.1.0-alpha.2` with Nitori crates at `0.1.0-alpha.3`. From the Sakuya checkout, run `cargo test --locked -p sakuya_var_int --test tlv`.
 
 Here, the wire bytes `\x80\0\0\x01\x40\x03abc!` encode a TLV envelope whose type (`1`) uses a **4-byte** QUIC VarInt (`80 00 00 01`) and whose length (`3`) uses a **2-byte** QUIC VarInt (`40 03`), followed by 3 payload bytes (`abc`) and a trailing byte (`!`) belonging to the next message:
 
@@ -163,7 +163,7 @@ fn demo() {
 
 > **Example type: Runnable example** — from [`iku/crates/iku_capsule/src/lib.rs:47–97`](https://github.com/opengensokyonet/iku/blob/main/crates/iku_capsule/src/lib.rs).
 >
-> **Dependencies & source alignment:** Run directly inside a cloned [`iku`](https://github.com/opengensokyonet/iku) Git `main` checkout (`cargo test --locked -p iku_capsule --doc`), or wait until `iku_capsule` and `sakuya_var_int` are published to crates.io (`0.1.0-alpha.1`) so `iku_capsule`, `nitori_codec`, `nitori_io`, and `sakuya_var_int` all resolve from crates.io. **Do not mix crates.io `nitori_*` (`0.1.0-alpha.2`) with Git `main` `iku_capsule`** (which pins an earlier Git revision of `nitori_*` at `0.0.0`).
+> Use `iku_capsule` and `sakuya_var_int` at `0.1.0-alpha.2` with `nitori_codec` and `nitori_io` at `0.1.0-alpha.3`. From the Iku checkout, run `cargo test --locked -p iku_capsule --doc`.
 
 RFC 9297 §3.2 requires intermediaries to forward unknown capsules unmodified. Here, the input `40 05 40 02 08 09 06 00` contains a capsule with 2-byte type `5` (`40 05`), 2-byte length `2` (`40 02`), payload `08 09`, and a following capsule header `06 00`:
 

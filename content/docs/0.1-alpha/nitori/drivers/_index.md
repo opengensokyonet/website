@@ -16,7 +16,7 @@ params:
 
 Multiplexed connections—QUIC, HTTP/2, HTTP/3, WebTransport, and MOQT—maintain a dynamic hierarchy of state (connection root, handshake/established phases, paths, streams, timers, and negotiated extensions) accessed by multiple concurrent async loops.
 
-`nitori_driver` (`#![forbid(unsafe_code)]`, `#![no_std]` with `alloc`) coordinates that state tree under a single owner built on [`nitori_call`](/docs/0.1-alpha/nitori/calls/)'s `LentCall`, parameterized by a [`MonotonicClock`](/docs/0.1-alpha/nitori/runtime/clocks/). Protocol extensions live in separate crates, declare their state, calls, and reactions with `part!`, and assemble statically with `composition!` on top of [`nitori_hetero`](/docs/0.1-alpha/nitori/hetero/)—eliminating virtual tables and implicit per-component locks inside the connection tree, while an outer host can still wrap `Driver<Q>` in a single-threaded `RefCell` or a `Mutex` (via [`nitori_sync`](/docs/0.1-alpha/nitori/runtime/sync/)) paired with `OuterWake` when external handles share access.
+`nitori_driver` `0.1.0-alpha.3` schedules work on a typed state tree. A composition built with `part!` and `composition!` fixes which components each operation can borrow. The application chooses how to store the tree using [`nitori_sync`](/docs/0.1-alpha/nitori/runtime/sync/).
 
 {{< cards >}}
   {{< card link="timers" title="Driver Timers (nitori_driver_timer)" subtitle="Attaching TimerTable and the root FireTimers call as an ordinary Part<Q>, TimerCallPriority, and a runnable ManualClock walkthrough." >}}
@@ -24,15 +24,30 @@ Multiplexed connections—QUIC, HTTP/2, HTTP/3, WebTransport, and MOQT—maintai
 
 ---
 
+## Hosting a state tree
+
+Use `nitori_driver::host::DriverHost<Q, P>` to keep a `Driver<Q>` and its protocol lifecycle state `P: DriverLifecycle<Q>` under one borrow. HTTP/2, HTTP/3 and MOQT use this pattern.
+
+1. Create the host with `DriverHost::new(tree, lifecycle)`. Choose `Exclusive` for an owned host or a shared state container for concurrent handles.
+2. `DriverHost::claim` grants a single `DriverClaim` through `MutState`. A second claim, or a claim after termination, fails. Keep polling the claim. Dropping a live claim terminates the host.
+3. `DriverHost::transact` groups changes under one borrow. It releases `host::Deferred` after the borrow ends. Callbacks run first, followed by ended nodes, detached drivers, outer notifications and waiter actions. Changes are not rolled back.
+4. If an outer lock protects the claim, prepare `Deferred::new()` and clone the task waker before locking. Use `poll_deferred` or `transact_deferred` and call `release()` after unlocking. Use `stop_deferred` to stop a live claim under the guard.
+
+### Time and access rights
+
+The sealed `clock::ClockSlot` accepts a `MonotonicClock` or `clock::NoClock`. Choose `NoClock` for a composition without time requests. Its budget receives `()`. A `Clock<C>` need or the timer part requires a real clock.
+
+`need::WakerOf<T>` copies a component’s wake identity without borrowing its data. It can accompany `Mut<T>` or `Ref<T>`, including under `Under`. For an authorized loan, `driver::AuthorizedProof<N>` ties the proof to the exact need. `AuthorizedProof::new` takes `N::Proof`, while `AuthorizedProof::public()` is available for a `PublicNeed`.
+
 ## How one driver step executes
 
 ![Execution lifecycle of a single nitori_driver step with OuterWake and EndedNodes](/diagrams/driver-lifecycle.svg)
 
 *Figure 1 — One `nitori_driver` step and borrow-free wake/teardown sequencing.*
 
-Step sequence:
+When driving the tree directly, the host handles outer notifications and teardown itself.
 1. External host creates an `OuterWake` slot **before** borrowing or locking `Driver<Q>`, then calls `driver.with_deferred_wake(&mut slot).poll(waker)` / `.operate(...)` / `.lend(...)`.
-2. Inside `Driver<Q>`, each ready item (bounded by `PollBudget`) pops the highest-priority woken `Call` or `Component`, samples the [`MonotonicClock`](/docs/0.1-alpha/nitori/runtime/clocks/) once, lends a compile-time-checked disjoint `View`, and on loan exit runs `Core::after_lend()` to drain deduplicated deferred reactions, queued `NodeRequest`s in submission order, queued `ComponentWake`s, and `Settle` completions.
+2. Inside `Driver<Q>`, each ready item (bounded by `PollBudget`) pops the highest-priority woken `Call` or `Component`, samples the clock once if present, lends a compile-time-checked disjoint `View`, and on loan exit runs `Core::after_lend()` to drain deduplicated deferred reactions, queued `NodeRequest`s in submission order, queued component wakes, and `Settle` completions.
 3. After releasing the lock/borrow on `Driver<Q>`, the host calls `slot.notify()` to dispatch outer wakes and drops any `EndedNodes<Q>` returned by `driver.take_ended()`.
 
 ---
@@ -139,7 +154,7 @@ Running the test produces this exact sequence of events across six phases (`walk
 
 ### Key declarations from `walkthrough.rs`
 
-> **Example type: Integration excerpt** — key declarations from [`nitori/crates/nitori_driver/tests/walkthrough.rs:80–129, 242–372`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_driver/tests/walkthrough.rs) (see the linked file for `Still`, `Level`, `Hub`, `Tally`, `Flow`, and full test assertions).
+> **Example type: Integration excerpt** — key declarations from [`nitori/crates/nitori_driver/tests/walkthrough.rs:80–129, 242–372`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_driver/tests/walkthrough.rs) (see the linked file for `Level`, `Hub`, `Tally`, `Flow`, and full test assertions).
 
 ```rust
 // 1. Node tree: root Conn with u32-keyed Stream children
@@ -231,7 +246,7 @@ async fn opener<W: CallFamily<C = Opener, K = Conn, Q: Composition<Priority = Le
 // 5. Static composition verifying every loan across both parts
 struct Walk;
 composition! {
-    impl for Walk: Conn, Still, Level;
+    impl for Walk: Conn, NoClock, Level;
     parts [Core, Audit];
     views {
         ConnView for Conn;
@@ -251,16 +266,10 @@ composition! {
 
 ## How `nitori_driver` powers the protocol stack
 
-| Repository | Driver structure and part composition |
-| --- | --- |
-| **`sakuya`** (QUIC v1/v2) | Deep typed connection tree (`Handshake`, `Established`, `PathEntry`, `LinkPath`, `Recovery`, `PathValidation`, `Retention`, `LocalAbandon`) with `nitori_driver_timer`. Extensions (`datagram`, `multipath`, `address_discovery`, `reset_stream_at`, `v2`) attach as independent `part!` crates with `ExternalAuthority` capability proofs (whereas `sakuya_connection_keep_alive` is an ordinary future driven alongside the connection driver and requires no extra `Part`). |
-| **`yukari`** (NAT traversal) | Attaches `yukari_connection::Part` directly into `sakuya`'s Multipath QUIC `composition!` alongside `nitori_driver_timer`, reacting to path lifecycle and validation events while exposing borrow-safe inspect/subscribe capabilities. |
-| **`kosuzu`** (HTTP/2) | Single-root `Http2` `Driver` (`kosuzu_connection`) coordinating multiplexed HTTP/2 streams and flow control with `OuterWake` over `nitori_sync::SharedState`. |
-| **`hatate`** (HTTP/3 & WebTransport) | Typed `Connection<T>` tree with `SlotVec` children for `PeerUnidirectional<T>` and `RequestStream<T>` prioritized by `WakePriority` (`Critical` control/QPACK vs. `Ordinary` requests); `datagram`, `extended_connect`, and `web_transport` (which runs its own session tree) attach as separate parts. |
-| **`mystia`** (MOQT `draft-23`) | Priority-scheduled `Driver` (`Control > Request > Timer > Data`) with `nitori_driver_timer::TimerTable` and `OuterWake`. |
-| **`kasen`**, **`iku`**, **`kyouko`** | Stream-level `nitori_call` + `nitori_io` / `nitori_codec` operations without requiring a multi-node driver tree. |
-
----
+- [QUIC](/docs/0.1-alpha/guides/quic/) composes handshake, established connection, path and recovery state. [NAT traversal](/docs/0.1-alpha/guides/nat-traversal/) adds `yukari_connection::Part` to Multipath QUIC.
+- [HTTP/2](/docs/0.1-alpha/guides/http/http2/) stores multiplexed stream state in `Connection`. [HTTP/3](/docs/0.1-alpha/guides/http/http3/) stores the connection tree in `ConnectionCore`. Both grant a single `ConnectionDriver`.
+- [WebTransport](/docs/0.1-alpha/guides/webtransport/) and [MOQT](/docs/0.1-alpha/guides/media-over-quic/) each require a session driver alongside the lower layers.
+- TLS record streams, shared HTTP semantics and HTTP/1.1 can operate without a multi-node tree.
 
 ## Subsection
 

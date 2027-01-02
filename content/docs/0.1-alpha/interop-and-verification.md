@@ -11,6 +11,10 @@ params:
     - hatate
     - kasen
     - yukari
+    - iku
+    - kyouko
+    - kosuzu
+    - mystia
     - nitori
 ---
 
@@ -18,18 +22,7 @@ Every repository in the Open Gensokyo Network stack ships publicly reproducible 
 
 ## Reading verification status accurately
 
-Documentation across this site distinguishes six levels of evidence so implemented code, internal tests, and external interoperability results are not conflated:
-
-| Level | Meaning |
-| --- | --- |
-| **Implemented in codebase** | Protocol types, state machines, or wire codecs exist in the repository. |
-| **Verified by in-repo tests** | Exercised by automated unit, loopback, or in-memory simulation tests in `scripts/check.sh` or ignored test targets. |
-| **Interop-tested against named third-party peers** | Tested against specific external implementations (such as `rustls`, OpenSSL, `curl`, `quic-go`, or QUIC Interop Runner peers). Being in a peer matrix does **not** mean every cell passes—always inspect live run results for per-peer status. |
-| **Partial** | Subset of an RFC/draft or specific operational mode is implemented or verified. |
-| **Planned** | Designed or tracked for a future release, not yet included (for example `sakuya` / WebTransport adapters for `mystia_transport`). |
-| **Not provided** | Explicitly out of scope for the current stack (for example self-certifying identity crates). |
-
----
+Repository tests exercise the implementation locally. Peer tests check exchanges with another implementation. A peer listed in a test matrix may support only a subset of the cases. Use the results for the specific version, role and protocol you plan to deploy.
 
 ## QUIC interoperability (`sakuya`)
 
@@ -99,6 +92,16 @@ For QUIC extensions not yet in the upstream interop runner, [`sakuya/verificatio
 
 ## HTTP/3 and WebTransport interoperability (`hatate`)
 
+### Hatate peer results
+
+For `hatate` libraries at `0.1.0-alpha.1`, the external runs covered three distinct combinations.
+
+- **HTTP/3** ran in both client and server roles across the peer tests with `quic-go`, `aioquic` and `curl`. The `curl` check used Hatate as the server.
+- **WebTransport draft-17** passed **14/14** cases with `ngtcp2` across both client and server roles.
+- **Firefox** passed **6/6** browser cases. Browser compatibility and draft-17 interoperability are separate tests.
+
+The local self-tests below exercise both ends of the stack. They do not reproduce the external peer matrix.
+
 ### 1. Fast in-memory and loopback self-test (`browser_interop`)
 
 Before running the full `curl` / interop suite, `hatate_quic_sakuya`'s `browser_interop` example exercises HTTP/3 requests (`/`, `/health`, `/echo`) and WebTransport streams/datagrams in memory or on loopback UDP.
@@ -146,6 +149,8 @@ For fuzzing, `hatate/verification/qpack-fuzz` provides fifteen `cargo-fuzz` targ
 - **Fuzzing:** `kasen/verification/kasen-fuzz` (`handshake_message`, `messages`, `certificate_verification`, `handshake`, `hostile_peer`).
 
 ### HTTP/1.0 and HTTP/1.1 (`kyouko`)
+
+The HTTP/1.0 cases exercise compatibility mode. Servers reject HTTP/1.0 requests by default.
 
 From the root of [opengensokyonet/kyouko](https://github.com/opengensokyonet/kyouko):
 
@@ -203,20 +208,20 @@ Fuzzing: `yukari/verification/yukari-fuzz` (`frames`, `transport_parameters`).
 
 ---
 
+## Media over QUIC
+
+From the Mystia repository root, run the session tests and the two adapter suites with the pinned nightly toolchain. The network adapters require `std`.
+
+```sh
+cargo test --locked -p mystia_session --test session
+cargo test --locked -p mystia_transport_sakuya --test e2e
+cargo test --locked -p mystia_transport_hatate --test e2e
+```
+
 ## Per-repository quality checks
 
-Each of the nine protocol repositories provides a root `scripts/check.sh` script. Note that **`cargo test --doc` (running doctests)** and **`RUSTDOCFLAGS="-D warnings" cargo doc` (building rustdoc with warnings denied)** are distinct checks, and per-repository coverage differs intentionally:
+Run `scripts/check.sh` from the root of the repository you want to verify. The scripts cover formatting, Clippy, tests and documentation. `cargo test --doc` executes examples. `RUSTDOCFLAGS="-D warnings" cargo doc` checks documentation generation separately. Nitori checks both default and all-feature documentation.
 
-| Repository | Format, Clippy, tests & doctests | `RUSTDOCFLAGS="-D warnings" cargo doc` | `x86_64-unknown-none` `no_std` check |
-| --- | --- | --- | --- |
-| **`nitori`** | Yes (including `cargo test --doc`) | Not in `scripts/check.sh` (run manually via `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --all-features --no-deps`) | All 16 `no_std` crates + `nitori --features core` + `nitori_call --features bytes` + `nitori_tlv` build |
-| **`kasen`** | Yes | Yes (`--workspace --all-features --no-deps`) | All 3 `no_std` crates + `kasen --features record` |
-| **`sakuya`** | Yes | Yes (`--workspace --all-features --no-deps`) | **`sakuya_var_int` only** (`build` + `clippy --no-default-features`) |
-| **`iku`** | Yes | Yes (`--workspace --all-features --no-deps`) | All 10 crates + `iku --no-default-features` and `--all-features` |
-| **`kyouko`** | Yes | Yes (`--workspace --all-features` + `kyouko --no-default-features`) | All 3 crates (`build` + `clippy --no-default-features` + `kyouko` default) |
-| **`kosuzu`** | Yes | Yes (`--workspace --all-features` + `kosuzu --no-default-features`) | All 4 crates (`build` + `clippy --no-default-features` + `kosuzu` default) |
-| **`hatate`** | Yes | Yes (`--workspace --all-features --no-deps`) | All 10 `no_std` crates (`build` + `clippy --no-default-features`) |
-| **`yukari`** | Yes | Yes (`--workspace --no-deps`) | **None** (`std`-only repository) |
-| **`mystia`** | Yes | Yes (`--workspace --all-features --no-deps`) | All 5 crates + `mystia --features transport-memory` |
+See [Platform support](/docs/0.1-alpha/crates/platform-and-no-std/) for the packages tested on `x86_64-unknown-none`. Yukari requires `std`, and Sakuya’s bare-metal checks cover `sakuya_var_int` only.
 
 Additional model-checking workspace in `nitori`: [`verification/driver-wake-loom`](https://github.com/opengensokyonet/nitori/tree/main/verification/driver-wake-loom) verifies lock-free `CallWaker` and `Settle` interactions under Loom.

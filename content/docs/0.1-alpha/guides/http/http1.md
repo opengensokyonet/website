@@ -19,9 +19,19 @@ Run a persistent HTTP/1.1 exchange with `Expect: 100-continue`, `103 Early Hints
 
 ## Requirements
 
-- **Repository**: [github.com/opengensokyonet/kyouko](https://github.com/opengensokyonet/kyouko) (`kyouko_wire`, `kyouko_connection`, `#![forbid(unsafe_code)]`, `no_std + alloc`; `kyouko 0.1.0-alpha.1` umbrella crate with `default = ["wire", "connection"]`).
+- **Repository**: [github.com/opengensokyonet/kyouko](https://github.com/opengensokyonet/kyouko) (`kyouko_wire`, `kyouko_connection`, `no_std + alloc`; `kyouko 0.1.0-alpha.2` umbrella crate with `default = ["wire", "connection"]`).
 - **Toolchain**: Nightly Rust (`nightly-2026-12-22`, Rust 2024 edition).
 - **Runtime model**: Sequential ownership—`ClientConnection` and `ServerConnection` own the underlying `nitori_io` stream directly and require **no separate background driver task**.
+
+Servers reject HTTP/1.0 requests by default. Set `ServerConfig::allow_http10` to `true` only when the server should accept legacy requests.
+
+```toml
+[dependencies]
+kyouko = "0.1.0-alpha.2"
+iku_semantics = "0.1.0-alpha.2"
+nitori_call = "0.1.0-alpha.3"
+nitori_io = "0.1.0-alpha.3"
+```
 
 ## Working example: `103`, `100-continue`, chunked trailers, and reuse
 
@@ -140,7 +150,7 @@ where
 - **Connection reuse**: Always check `is_reusable()` before issuing another request on the same connection.
 - **Upgrades and tunnels**: For `CONNECT` tunnels or `101 Switching Protocols`, call `into_upgraded()` (`UpgradedIo`) so any already-prefetched bytes after the HTTP head are preserved for the upgraded protocol.
 - **Clean TLS teardown**: Recover the underlying stream with `into_parts().io` and call `tls.shutdown().await?` to send TLS `close_notify`.
-- **HTTP/1.0 and `Expect` timeouts**: HTTP/1.0 can be disabled via `http11_only()` / `ServerConfig::allow_http10`. Use `continue_after_timeout()` when talking to servers that never send `100 Continue`, while still handling late `100 Continue` responses cleanly.
+- **HTTP/1.0 and `Expect` timeouts**: Use `continue_after_timeout()` when talking to servers that never send `100 Continue`, while still handling late `100 Continue` responses cleanly.
 
 ## Reference
 

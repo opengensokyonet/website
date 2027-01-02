@@ -12,7 +12,7 @@ params:
     - nitori
 ---
 
-`nitori_id` (`#![no_std]`, `#![forbid(unsafe_code)]`, `core` + target 64-bit atomics, **no `alloc`**, zero dependencies) issues process-local identifiers that are guaranteed unique across the lifetime of the running process and never reused ([`nitori_id/src/lib.rs:10–125`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_id/src/lib.rs#L10-L125)).
+`nitori_id` (`#![no_std]`, `core` + target 64-bit atomics, **no `alloc`**, zero dependencies) issues process-local identifiers that are guaranteed unique across the lifetime of the running process and never reused ([`nitori_id/src/lib.rs:10–125`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_id/src/lib.rs#L10-L125)).
 
 ---
 

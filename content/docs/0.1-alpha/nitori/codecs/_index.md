@@ -53,7 +53,7 @@ When a protocol frame or capsule starts with a header followed by a large or unk
 
 > **Example type: Runnable example** — adapted from [`nitori/crates/nitori_codec/README.md`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_codec/README.md).
 >
-> **Dependencies:** `nitori_call = "0.1.0-alpha.2"`, `nitori_codec = "0.1.0-alpha.2"`, `nitori_io = "0.1.0-alpha.2"`.
+> **Dependencies:** `nitori_call = "0.1.0-alpha.3"`, `nitori_codec = "0.1.0-alpha.3"`, `nitori_io = "0.1.0-alpha.3"`.
 
 ```rust
 #![feature(impl_trait_in_assoc_type)]
@@ -191,7 +191,7 @@ Sources can tag read segments with metadata `M: nitori_io::Combine` (for example
 
 > **Example type: Runnable example** — from [`nitori/crates/nitori_codec/README.md`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_codec/README.md).
 >
-> **Dependencies:** `nitori_call = "0.1.0-alpha.2"`, `nitori_codec = "0.1.0-alpha.2"`, `nitori_io = "0.1.0-alpha.2"` (direct `nitori_call` dependency required because `#[call]` expands to `::nitori_call`). Run with `cargo run` on `nightly-2026-12-22`; exits with status `0` after asserting `count == 7`, `output == b"payload"`, and `source == b" and more"`.
+> **Dependencies:** `nitori_call = "0.1.0-alpha.3"`, `nitori_codec = "0.1.0-alpha.3"`, `nitori_io = "0.1.0-alpha.3"` (direct `nitori_call` dependency required because `#[call]` expands to `::nitori_call`). Run with `cargo run` on `nightly-2026-12-22`; exits with status `0` after asserting `count == 7`, `output == b"payload"`, and `source == b" and more"`.
 
 ```rust
 #![feature(impl_trait_in_assoc_type)]

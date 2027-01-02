@@ -44,8 +44,11 @@ layout: hextra-home
 Open Gensokyo Network is under active development. The Rust protocol stack is in an experimental alpha preview (requiring nightly Rust for the protocol crates), while higher-level identity and privacy protocols remain in the design stage.
 {{< /callout >}}
 
-- **Available today:** Foundational async calls, I/O, codecs, connection drivers, buffers, and crypto traits ([nitori](https://github.com/opengensokyonet/nitori), `0.1.0-alpha.2` on crates.io) and error handling ([nitori_snafu](https://github.com/opengensokyonet/snafu), `0.1.0-alpha.2` on crates.io, with `nitori_snafu_derive` `0.1.0-alpha.1`). Above `nitori`, TLS 1.3 ([kasen](https://github.com/opengensokyonet/kasen)), HTTP semantics ([iku](https://github.com/opengensokyonet/iku)), HTTP/1.1 ([kyouko](https://github.com/opengensokyonet/kyouko)), HTTP/2 ([kosuzu](https://github.com/opengensokyonet/kosuzu)), and MOQT (`draft-23`, [mystia](https://github.com/opengensokyonet/mystia)) are in `0.1.0-alpha.1` pre-release; QUIC v1/v2 ([sakuya](https://github.com/opengensokyonet/sakuya)) and HTTP/3 + WebTransport ([hatate](https://github.com/opengensokyonet/hatate)) are runnable from Git `main` targeting `0.1.0-alpha.1`.
-- **Experimental integrations:** NAT traversal and hole punching over Multipath QUIC ([yukari](https://github.com/opengensokyonet/yukari), Git `main`) requires static Multipath + Yukari connection composition and external address-discovery/probing drivers; Media over QUIC (`mystia`) currently ships an in-memory transport, with Raw QUIC (`sakuya`) and WebTransport (`hatate`) transport adapters planned.
+The nine Rust workspaces publish [106 library packages](/docs/0.1-alpha/crates/package-index/) on crates.io. Use individual packages for `sakuya`, `hatate` and `yukari`. The other six workspaces also publish [umbrella crates](/docs/0.1-alpha/crates/feature-matrix/).
+
+- [TLS 1.3](/docs/0.1-alpha/guides/tls/) and [QUIC v1/v2](/docs/0.1-alpha/guides/quic/) support the [HTTP stack](/docs/0.1-alpha/guides/http/) and [WebTransport](/docs/0.1-alpha/guides/webtransport/).
+- [NAT traversal](/docs/0.1-alpha/guides/nat-traversal/) combines Multipath QUIC, address discovery and hole punching with a retained forwarder path.
+- [Media over QUIC](/docs/0.1-alpha/guides/media-over-quic/) runs over raw QUIC, WebTransport or an in-memory transport.
 - **Protocol design:** Self-certifying service identity and higher-level privacy protocols built on top of this stack are still being designed and are not yet implemented in the Rust crates.
 
 Start with [Getting Started](/docs/0.1-alpha/getting-started/), browse the [Developer Documentation](/docs/0.1-alpha/), or inspect daily [QUIC Interop Results](https://opengensokyo.net/interop/).

@@ -9,6 +9,8 @@ aliases:
 params:
   docsCrates:
     - mystia
+    - sakuya
+    - hatate
     - nitori
     - nitori_snafu
 ---
@@ -23,28 +25,19 @@ In this guide you will build and drive a bidirectional Media over QUIC Transport
 
 ## Requirements
 
-- **Repository**: [github.com/opengensokyonet/mystia](https://github.com/opengensokyonet/mystia) (Git `main` provides four protocol subcrates—`mystia_wire`, `mystia_transport`, `mystia_transport_memory`, `mystia_session`; the `mystia` `0.1.0-alpha.1` umbrella crate is an upcoming release candidate not yet merged to Git `main` or published on `crates.io`).
-- **Toolchain**: Nightly Rust (`nightly-2026-12-22`, Rust 2024 edition).
-- **Safety & `no_std`**: `#![forbid(unsafe_code)]` and `no_std + alloc` across all four protocol subcrates. Default synchronization uses `RefCellSynchronization` (single-threaded); enable the `std` feature for `MutexSynchronization`.
-- **Transport independence and adapter status**: `mystia` depends only on `nitori` and `nitori_snafu`—it has no dependency on `hatate` or `yukari`. The deterministic in-memory transport (`mystia_transport_memory`) is available today; thin adapter crates binding `mystia_transport` to Raw QUIC (`sakuya`) and WebTransport (`hatate`) are planned next.
+[Mystia](https://github.com/opengensokyonet/mystia) publishes seven packages at `0.1.0-alpha.2`. The umbrella enables `std`, `wire`, `transport` and `session` by default. Choose a transport explicitly. For the in-memory example, use `nightly-2026-12-22` and add these dependencies to a Rust 2024 project.
 
 ```toml
 [dependencies]
-# Upcoming `0.1.0-alpha.1` umbrella crate (not yet published to crates.io or merged to Git main).
-# Defaults: ["wire", "transport", "session"].
-# On current Git `main`, depend on `mystia_wire`, `mystia_transport`, `mystia_transport_memory`,
-# and `mystia_session` (with `features = ["std"]`) from `https://github.com/opengensokyonet/mystia`
-# and keep `nitori_*` on the matching Git revision.
-mystia = { version = "0.1.0-alpha.1", features = ["std", "transport-memory"] }
-nitori_clock = "0.1.0-alpha.2"
-nitori_clock_tokio = "0.1.0-alpha.2"
+mystia = { version = "0.1.0-alpha.2", features = ["transport-memory"] }
+nitori_clock_tokio = "0.1.0-alpha.3"
 bytes = "1"
-tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+tokio = { version = "1", features = ["macros", "rt", "time"] }
 ```
 
 ## Connection model
 
-`Session::new(io, clock, cfg)` starts a MOQT session over an already-negotiated `mystia_transport::Transport` (requiring `C: MonotonicClock + 'static`) and returns a `(SessionDriver, SessionHandle)` pair:
+`Session::new::<RefCellSynchronization, _, _>(io, clock, cfg)` returns a `StartedSession` with a `driver` and a `handle`. Choose `RefCellSynchronization` for local use or `MutexSynchronization` for shared access with `std`. The driver uses `DriverHost` and intrusive queues for pending work. Keep polling it while the application uses the handle.
 
 ```mermaid
 flowchart LR
@@ -68,6 +61,46 @@ flowchart LR
 - **Explicit request admission & lifetime**: Incoming `subscribe`, `publish`, and `publish_namespace` requests arrive via `session.accept_request().await?` as a `Request` handle. Applications own authorization and explicitly call `req.accept()?` or `req.reject(code)?`. Keep the `Request` handle alive for the duration of the subscription, publication, or announcement—dropping it cancels the request.
 - **No callbacks under session locks**: Every operation yields typed events or handles outside the internal session lock.
 
+## Network transports
+
+The two network adapters, [`mystia_transport_sakuya`](https://crates.io/crates/mystia_transport_sakuya) and [`mystia_transport_hatate`](https://crates.io/crates/mystia_transport_hatate), are available as standalone crates or as optional modules of `mystia`. Add one or both features to the previous dependency list. The raw QUIC excerpt also uses `nitori_sync`.
+
+```toml
+[dependencies]
+mystia = { version = "0.1.0-alpha.2", features = ["transport-sakuya", "transport-hatate"] }
+nitori_sync = "0.1.0-alpha.3"
+```
+
+### Raw QUIC
+
+**Integration excerpt** — Configure [QUIC](/docs/0.1-alpha/guides/quic/) with `ApplicationCloseError` or a lossless wrapper and the DATAGRAM component. Negotiate `moqt-23` via ALPN. Given the established `layer`, a monotonic `clock` and a native QUIC `config`, start the client as follows.
+
+```rust
+use mystia::session::{RefCellSynchronization, Session};
+use mystia::transport_sakuya::SakuyaTransport;
+use nitori_sync::SyncShare;
+
+let io = SakuyaTransport::<_, SyncShare>::new(layer)?;
+let started = Session::new::<RefCellSynchronization, _, _>(io, clock, config)?;
+```
+
+The adapter returns `AlpnError` on a missing or mismatched selection. Keep the QUIC driver running through draining. Session startup checks datagram support.
+
+### WebTransport
+
+**Integration excerpt** — Keep the [WebTransport](/docs/0.1-alpha/guides/webtransport/) `RunningSession`, negotiated draft number and decoded `WT-Protocol` selection from the same CONNECT exchange. The adapter requires draft-17 and `moqt-23`. Given those values and a monotonic clock, start a client with WebTransport framing.
+
+```rust
+use mystia::session::{Config, RefCellSynchronization, Session};
+use mystia::transport_hatate::HatateTransport;
+
+let (io, adapter_driver) = HatateTransport::new(running, draft, Some(&selected))?;
+let config = Config { web_transport: true, ..Config::default() };
+let started = Session::new::<RefCellSynchronization, _, _>(io, clock, config)?;
+```
+
+Poll `adapter_driver` alongside `started.driver` and the HTTP/3 and QUIC drivers. `web_transport: true` omits native QUIC path and authority options from SETUP. If negotiation validation fails, the adapter drops the supplied session and driver.
+
 ## Working example
 
 ### Runnable test entry point
@@ -90,13 +123,11 @@ cargo test -p mystia_session --test session datagrams_expire_at_smaller_timeout
 
 ### Runnable example: Concurrent bidirectional MOQT session
 
-This example drives both `client_driver` and `server_driver` concurrently with the coordinated application workflow using `tokio::join!`, completes `SETUP`, performs both client `subscribe` and client `publish`, streams a staged object (`begin` + `write`) and a whole object (`object`), demonstrates partial read + automatic skip to the next object boundary, waits for the server to actually receive the client's datagram before initiating `close`, guarantees session shutdown even if an earlier step returns `Err`, and inspects each `SessionDriver`'s `SessionEnd<Arc<MemoryError>>` output (`SessionEnd::Local` vs. `SessionEnd::Peer`).
-
-**Runnable example** — requires the `[dependencies]` block above (targeting the upcoming `mystia 0.1.0-alpha.1` umbrella release; on current Git `main`, import from `mystia_session`, `mystia_transport`, `mystia_transport_memory`, and `mystia_wire`; run with `cargo run`, exits 0). Adapted from [`mystia/crates/mystia_session/tests/session.rs`](https://github.com/opengensokyonet/mystia/blob/main/crates/mystia_session/tests/session.rs#L260-L319):
+**Runnable example** — Put the following code in `src/main.rs` and run `cargo run`. It exchanges subscriptions, objects and a datagram, then checks that the client closed locally and the server observed its peer closing.
 
 ```rust
 use bytes::Bytes;
-use mystia::session::{Config, Event, Role, Session, Track};
+use mystia::session::{Config, Event, RefCellSynchronization, Role, Session, StartedSession, Track};
 use mystia::transport::SessionEnd;
 use mystia::transport_memory as mem;
 use mystia::wire::{
@@ -109,11 +140,11 @@ use mystia::wire::{
 use nitori_clock_tokio::TokioClock;
 use std::num::NonZeroUsize;
 
-#[tokio::main]
+#[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let pair = mem::pair(mem::Config::default());
-    let (client_driver, client) = Session::new(pair.first, TokioClock, Config::default())?;
-    let (server_driver, server) = Session::new(
+    let pair = mem::pair::<RefCellSynchronization>(mem::Config::default());
+    let StartedSession { driver: client_driver, handle: client } = Session::new::<RefCellSynchronization, _, _>(pair.first, TokioClock, Config::default())?;
+    let StartedSession { driver: server_driver, handle: server } = Session::new::<RefCellSynchronization, _, _>(
         pair.second,
         TokioClock,
         Config {
@@ -245,7 +276,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
 
     app_result?;
-    // Each `SessionDriver` outputs `SessionEnd<Arc<MemoryError>>`.
     assert!(matches!(client_end, SessionEnd::Local));
     assert!(matches!(server_end, SessionEnd::Peer { .. }));
     Ok(())
@@ -256,13 +286,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 `mystia_session` separates control-plane requests from data-plane delivery so applications can advertise namespace prefixes independently of individual track publications:
 
-| Operation | Where called | Semantics |
-| --- | --- | --- |
-| `subscribe(track, params)` | `SessionHandle` | Requests delivery of a specific track (`namespace` + `name`). |
-| `publish(track, params, props)` | `SessionHandle` | Proactively offers a specific track for publication (early objects permitted unless paused). |
-| `publish_namespace(namespace, params)` | `SessionHandle` | Advertises a namespace prefix independently of earlier offers; multiple active announcements for the same prefix keep distinct request IDs and lifetimes. |
-| `open_subgroup(header)` | `Request` | Opens an ordered unidirectional subgroup stream on an established track request. |
-| `send_datagram(datagram)` | `Request` | Sends a single-object unreliable datagram associated with the track alias. |
+- `subscribe(track, params)` on `SessionHandle` — Requests delivery of a specific track (`namespace` + `name`).
+- `publish(track, params, props)` on `SessionHandle` — Proactively offers a specific track for publication (early objects permitted unless paused).
+- `publish_namespace(namespace, params)` on `SessionHandle` — Advertises a namespace prefix independently of earlier offers; multiple active announcements for the same prefix keep distinct request IDs and lifetimes.
+- `open_subgroup(header)` on `Request` — Opens an ordered unidirectional subgroup stream on an established track request.
+- `send_datagram(datagram)` on `Request` — Sends a single-object unreliable datagram associated with the track alias.
 
 The same peer can issue multiple `publish_namespace` announcements for the same namespace prefix, cancel one without affecting the other, send `RequestUpdate` on the remaining one, and observe independent server `reject` handling.
 
@@ -270,7 +298,7 @@ The same peer can issue multiple `publish_namespace` announcements for the same 
 
 ```rust
 use bytes::Bytes;
-use mystia::session::{Event, SessionError};
+use mystia::session::{Event, ResponseError};
 use mystia::wire::{error_code::RequestCode, message::Message, params::Parameter};
 
 let ns = vec![Bytes::from_static(b"live")];
@@ -284,7 +312,7 @@ let mut srv_first = server.accept_request().await?;
 let mut srv_second = server.accept_request().await?;
 srv_first.accept()?;
 srv_second.accept()?;
-assert_eq!(srv_first.accept(), Err(SessionError::NoResponseDue));
+assert!(matches!(srv_first.accept(), Err(ResponseError::NoResponseDue { .. })));
 assert_eq!(server.announcements(&ns), 2);
 
 // 3. Cancel the second announcement and wait for the server stream to observe EOF (`None`)
@@ -323,11 +351,11 @@ assert!(matches!(
 
 - **Writing objects (`SubgroupWriter`)**:
   - `begin(head)` writes `ObjectHead` (including its declared `length`), starts the object's delivery timeout clock immediately, and returns `ObjectPayloadSink`. Dropping `ObjectPayloadSink` with unread/unwritten bytes remaining (`remaining != 0`) resets the subgroup with `StreamCode::CANCELLED` ([`subgroup/writer.rs`](https://github.com/opengensokyonet/mystia/blob/main/crates/mystia_session/src/subgroup/writer.rs#L315-L333)).
-  - `object(head, payload)` checks `head.length == payload.remaining() as u64` upfront (returning `SessionError::PayloadLength` on mismatch), writes the head, streams all chunks, and closes the object cleanly.
+  - `object(head, payload)` checks `head.length == payload.remaining() as u64` upfront (returning `ObjectWriteError::PayloadLength` on mismatch), writes the head, streams all chunks, and closes the object cleanly.
   - `finish()` submits stream `FIN` and transfers ACK observation and subgroup delivery timeout enforcement to the session driver.
 - **Reading objects (`SubgroupReader`)**:
   - `reader.next().await?` returns `Option<ObjectPayload<&mut SubgroupReader>>` (`None` on clean `FIN`).
-  - `ObjectPayload::read_chunk(max)` never crosses the object's declared payload boundary; `collect(limit)` enforces an explicit application byte limit (`SessionError::PayloadLimit`).
+  - `ObjectPayload::read_chunk(max)` never crosses the object's declared payload boundary; `collect(limit)` enforces an explicit application byte limit (`CollectError::PayloadLimit`).
   - Dropping an `ObjectPayload` after reading only part of its bytes does **not** corrupt stream framing: the next `reader.next().await?` drains any abandoned bytes before decoding the following `ObjectHead` ([`subgroup.rs`](https://github.com/opengensokyonet/mystia/blob/main/crates/mystia_session/src/subgroup.rs#L379-L432)).
 
 ### Stream credits, connection windows, and delivery timeouts
@@ -343,12 +371,12 @@ When configuring a transport beneath `mystia_session`, connection-level flow con
 
 - **Cancelling individual requests**: Call `req.cancel()` or drop the `Request` handle (`Drop::drop` invokes `self.cancel()`), stopping associated data streams with `StreamCode::CANCELLED`.
 - **Orderly session close**: Calling `session.close(code, reason).await?` drives transport closure and waits until the `SessionDriver` completes ([`tests/session.rs`](https://github.com/opengensokyonet/mystia/blob/main/crates/mystia_session/tests/session.rs#L520-L541)). Always await both `SessionDriver` futures (or your local `SessionDriver` on a single-peer endpoint) alongside `close` so teardown cannot hang waiting on an unpolled driver.
-- **Error mapping and diagnostics**: Transport read/write/reset failures are captured via `FailureId` diagnostics and mapped to `SessionError` (`Stream`, `TransportReset`, `TransportStop`, `ReadFailed`, `WriteFailed`, `MalformedTrack`).
+- Match errors by operation. `ResponseError` covers request admission responses, `CollectError` covers payload collection and `CloseError` covers shutdown. The API uses `!` for impossible failures. The session crate no longer uses the `type_alias_impl_trait` nightly feature.
 
 ## Extensions and limitations
 
 - **Protocol version**: Implements MOQT `draft-ietf-moq-transport-23`.
-- **Transport adapters**: `mystia_transport_memory` is included today for deterministic testing and fault injection (`fragment`, `manual_ack`, `manual_close`, configurable stream credits and connection windows). Raw QUIC (`sakuya`) and WebTransport (`hatate`) transport adapters implementing `mystia_transport::Transport` are planned next.
+- The two network adapters require `std`. The session core and memory transport also support `no_std` with `alloc` when defaults are disabled.
 - **Application responsibilities**: Authorization policies, relay fanout scheduling, and matching shared track aliases to downstream subscriptions belong to the host application rather than `mystia_session`.
 
 ## Reference

@@ -11,7 +11,7 @@ params:
     - nitori
 ---
 
-[`nitori_driver`](/docs/0.1-alpha/nitori/drivers/) itself has no built-in timer subsystem—it depends on [`nitori_clock::MonotonicClock`](/docs/0.1-alpha/nitori/runtime/clocks/) only for sampling timestamps into `&LentClock<C>`. Instead, `nitori_driver_timer` (`#![no_std]` with `alloc`; default `std` feature forwards `nitori_driver/std` so compositions stay `Send`) ships an ordinary driver part—**`nitori_driver_timer::Part<Q>`**—that attaches a **`TimerTable<Clock, Priority>`** component and a root timer call (**`FireTimers`**) to your composition.
+[Connection drivers](/docs/0.1-alpha/nitori/drivers/) can run with `NoClock` when no component requests time. For timers, use a `MonotonicClock` and add `nitori_driver_timer::Part<Q>` to the composition. It provides `TimerTable<Clock, Priority>` and the root timer call `FireTimers`.
 
 For `MonotonicClock`, `TokioClock` granularity/overflow guarantees, and why TLS calendar wall-clock time is kept separate, see [Clocks (`nitori_clock`, `nitori_clock_tokio`)](/docs/0.1-alpha/nitori/runtime/clocks/).
 
@@ -30,7 +30,7 @@ For `MonotonicClock`, `TokioClock` granularity/overflow guarantees, and why TLS 
 
 > **Example type: Runnable example** — adapted from [`nitori/crates/nitori_driver_timer/tests/timer.rs:45–110`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_driver_timer/tests/timer.rs) and [`tests/common/mod.rs`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_driver_timer/tests/common/mod.rs).
 >
-> **Dependencies:** `nitori_clock = "0.1.0-alpha.2"`, `nitori_driver = "0.1.0-alpha.2"`, `nitori_driver_timer = "0.1.0-alpha.2"` (direct dependencies required for `part!` / `composition!`). Run with `cargo run` on `nightly-2026-12-22`; exits with status `0` after asserting that (1) a 30 s deadline does not fire early, (2) resetting the same waker to 5 s re-arms the clock, (3) advancing the clock to 5 s wakes `Idle`, and (4) clearing a subsequent 20 s deadline prevents firing at 25 s.
+> **Dependencies:** `nitori_clock = "0.1.0-alpha.3"`, `nitori_driver = "0.1.0-alpha.3"`, `nitori_driver_timer = "0.1.0-alpha.3"` (direct dependencies required for `part!` / `composition!`). Run with `cargo run` on `nightly-2026-12-22`; exits with status `0` after asserting that (1) a 30 s deadline does not fire early, (2) resetting the same waker to 5 s re-arms the clock, (3) advancing the clock to 5 s wakes `Idle`, and (4) clearing a subsequent 20 s deadline prevents firing at 25 s.
 
 ```rust
 #![feature(impl_trait_in_assoc_type)]

@@ -28,7 +28,7 @@ Every adapter composes cleanly on **either** a `Receiver` (outside an operation)
 ### `ReadSkip` and `ReadChunkSkip` — synthesized skipping
 
 - **`ReadSkip<IO>` / `ReadChunkSkip<IO>`** (family `Skippable<F, S>`, [`skip.rs`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_io/src/adapters/skip.rs)):
-  Adds `Skip<Count = usize>` to sources that lack native skipping, forwarding all other capabilities unchanged:
+  Adds `Skip` to sources that lack native skipping, forwarding all other capabilities unchanged:
   - `ReadSkip` discards up to 8 KiB per poll into a stack scratch buffer;
   - `ReadChunkSkip` takes and drops one `ReadChunk` per poll without copying.
 
@@ -68,15 +68,11 @@ Every adapter composes cleanly on **either** a `Receiver` (outside an operation)
 
 Memory hosts use `Metadata = ()`, `Report = ()`, `Write<()>` / `WriteLent<()>`, and `Error = !` (except `std::io::Cursor` writes, which preserve `std::io::Error`). None implements `ReceiveItem` or `SendItem`.
 
-| Receiver | `Read` | `ReadChunk` | `Skip` | `AtEnd` / `ExactLen` | `Write<()>` | `WriteLent<()>` |
-| --- | --- | --- | --- | --- | --- | --- |
-| `&'a [u8]` | yes | borrowed `&'a [u8]` | advance | yes (`KnownLen`) | — | — |
-| `&mut [u8]` | — | — | — | yes (unwritten len) | bounded | unwritten rest |
-| `Bytes` | yes | zero-copy `split_to` | advance | yes (`KnownLen`) | — | — |
-| `BytesMut` | yes | zero-copy `split_to` | advance | yes | append | spare capacity (`split_off`/`unsplit`) |
-| `Vec<u8>` | — | — | — | yes (current len) | append | `VecSpareCapacity` (no zeroing) |
-| `VecDeque<u8>` | consume front | — | consume front | yes | append | — |
-| `std::io::Cursor<T>` (`std`) | `T: AsRef<[u8]> + Unpin` | — | `T: AsRef<[u8]> + Unpin` | `AtEnd`: `AsRef<[u8]> + Unpin`; `ExactLen`: stable byte storage | `Cursor<T>: io::Write, T: Unpin` | — |
+- `&[u8]` reads, lends borrowed chunks and skips. `&mut [u8]` accepts bounded writes and lends its unwritten tail.
+- `Bytes` and `BytesMut` support reads, zero-copy chunks and skipping. `BytesMut` also appends and lends spare capacity.
+- `Vec<u8>` appends and lends `VecSpareCapacity`. `VecDeque<u8>` accepts writes at the back and reads or skips at the front.
+- These hosts use `KnownLen` for `AtEnd` and `ExactLen`. For a vector the count is its current length. For a mutable slice it is the remaining capacity.
+- With `std`, `Cursor<T>` supports reading, skipping and `AtEnd` for `T: AsRef<[u8]> + Unpin`. `ExactLen` requires stable byte storage. Writing requires `Cursor<T>: std::io::Write` and `T: Unpin`.
 
 Transparent pointer forwarding: `&mut T` and `Box<T>` forward supported capabilities when `T: Unpin`; `Pin<P>` forwards when `P: DerefMut + Unpin` without requiring `T: Unpin` (covering `Pin<&mut T>` and `Pin<Box<T>>`).
 
@@ -97,7 +93,7 @@ All inbound bridges (`Std`, `Tokio`, `Futures`) read through a bounded 8 KiB sta
 
 > **Example type: Runnable example** — adapts `std::io::Cursor` (which lacks native `ReadChunk` and `Skip` when accessed through `bridge::Std`) by layering `adapters::Chunked` and `adapters::ReadSkip`. Verified with `cargo run` on `nightly-2026-12-22`.
 >
-> **Dependencies:** `nitori_io = "0.1.0-alpha.2"` (default `std` feature). No nightly `#![feature(...)]` is needed when calling existing host methods without defining new `#[call]` functions.
+> **Dependencies:** `nitori_io = "0.1.0-alpha.3"` (default `std` feature). No nightly `#![feature(...)]` is needed when calling existing host methods without defining new `#[call]` functions.
 
 ```rust
 use nitori_io::{
@@ -119,7 +115,7 @@ fn main() {
     let mut reader = ReadSkip::new(Chunked::new(std_io, NonZeroUsize::new(16).unwrap()));
 
     // Skip "HEADER:" (7 bytes) through ReadSkip without exposing scratch buffers to callers.
-    reader.sync_skip_exact_unpin(7).unwrap();
+    reader.sync_skip_exact_unpin(7usize).unwrap();
 
     // Read a bounded owned `Bytes` chunk without prefetching past the requested maximum.
     let mut cx = Context::from_waker(Waker::noop());

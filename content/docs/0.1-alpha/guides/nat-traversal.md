@@ -34,13 +34,23 @@ NAT traversal in `yukari` is a negotiated Multipath QUIC extension, not a transp
 6. **Local-to-external address mapping**: Each host tracks its local socket addresses and maintains observed external mappings in `SharedAddressTable`.
 7. **Retained forwarder path for fallback**: The initial forwarded path (`PathId::ZERO`) remains open and reachable while direct paths are probed and used; if the direct path fails, the connection can only continue over `PathId::ZERO` if that forwarder path is still alive.
 
-| Role | Local `YukariArgs` / `max_candidate_addresses` | Peer `max_candidate_addresses` | Violation / misconfiguration |
-| --- | --- | --- | --- |
-| **Client** | Must configure non-zero `MaxCandidateAddresses` via `YukariArgs::client(...)` | **Must not receive** from peer | Receiving from peer fails negotiation with `TRANSPORT_PARAMETER_ERROR` (`NegotiationError::UnexpectedPeerParameter`) |
-| **Entity / Server** | **Must not configure** locally; use `YukariArgs::entity(...)` | Receives client's parameter to enable Yukari | Misconfigured local parameter is stripped at startup and closes with `INTERNAL_ERROR` (`NegotiationError::UnexpectedLocalParameter`) |
+The client sets a nonzero `MaxCandidateAddresses` with `YukariArgs::client(...)`. Receiving that parameter from the server fails negotiation with `NegotiationError::UnexpectedPeerParameter` (`TRANSPORT_PARAMETER_ERROR`).
 
-- **Repository**: [github.com/opengensokyonet/yukari](https://github.com/opengensokyonet/yukari) (five production subcrates—`yukari_wire`, `yukari_address`, `yukari_address_discovery`, `yukari_connection`, `yukari_hole_punching`—three simulation and field-testing crates—`yukari_memory_network`, `yukari_udp_network`, `yukari_test_support`—and a planned `yukari` umbrella crate).
+The server uses `YukariArgs::entity(...)` and receives the client’s parameter. Configuring the parameter locally causes `NegotiationError::UnexpectedLocalParameter` (`INTERNAL_ERROR`).
+
+- [yukari](https://github.com/opengensokyonet/yukari) `0.1.0-alpha.1` provides five libraries. The simulation and field tools `yukari_memory_network`, `yukari_test_support` and `yukari_udp_network` are available only in the source repository.
 - **Toolchain & platform**: Nightly Rust (`nightly-2026-12-22`, Rust 2024 edition); requires `std` (currently no `no_std` target verification in `yukari`).
+
+Add these crates directly. `yukari_wire` defines frames and parameters. `yukari_connection` attaches them to Multipath QUIC. `yukari_address_discovery` feeds QAD observations into `yukari_address`, and `yukari_hole_punching` coordinates publication and probes.
+
+```toml
+[dependencies]
+yukari_wire = "0.1.0-alpha.1"
+yukari_address = "0.1.0-alpha.1"
+yukari_address_discovery = "0.1.0-alpha.1"
+yukari_connection = "0.1.0-alpha.1"
+yukari_hole_punching = "0.1.0-alpha.1"
+```
 
 ## Connection model
 
@@ -58,7 +68,7 @@ A Yukari-enabled Multipath QUIC connection is **not** a one-shot linear sequence
   - **Local network change (`notify_network_change`)**: pauses new selection for the `200ms` debounce window, then clears retry backoffs, pair refusals, and `TargetWaits`, and refills the probe token bucket.
 - **Loop 3 — Active direct-path keepalive, abandonment fallback & re-punching**: When `PathId::new(k)` validates (`on_path_validated`), candidate backoff and `TargetWaits` clear and the direct path carries application streams and datagrams while `PathId::ZERO` remains backup. Each newly acknowledging packet (`on_new_ack`) resets the keepalive (`10s`) and consent (`30s`) timers; `10s` without a new ACK triggers `PingPath`. If `30s` elapse without a new ACK—or the direct uplink drops or NAT mapping expires—the path is abandoned (`PATH_UNSTABLE_OR_POOR`), application traffic continues seamlessly over `PathId::ZERO`, and the orchestrator records backoff and re-enters Loop 2 to establish a replacement direct path (`PathId::new(k+1)`) once cooldown, a new candidate generation, or a network change permits.
 - **Two QUIC connections per host**: Each peer maintains (a) a discovery connection to a QAD server (`OBSERVED_ADDRESS`) that feeds `QadAddressSource`, and (b) the end-to-end Multipath QUIC connection between client and entity starting over the forwarder. Both connections share the same local socket binding so the NAT mapping observed by QAD reflects the socket used for hole punching.
-- **No hidden background loops**: `QadAddressSource`, `drive_external_address_source`, `keep_alive`, `drive_client_beside`, `drive_entity_publisher`, and `drive_entity_probes` are ordinary futures. They must be polled concurrently with the QUIC connection drivers (for example via `tokio::select!`).
+- **No hidden background loops**: `drive_external_address_source` (using `QadAddressSource`), `keep_alive`, `drive_client_beside`, `drive_entity_publisher`, and `drive_entity_probes` are ordinary futures. They must be polled concurrently with the QUIC connection drivers (for example via `tokio::select!`).
 
 ## Working example
 
@@ -133,7 +143,7 @@ Two critical contracts govern the runtime loop (verified against [`yukari_addres
 1. **`wait_external_change` returns `Option<ObservationVersion>`**: `Some(version)` reports a new snapshot; `None` reports that the table closed with no further updates. Convert `None` explicitly (for example via `.ok_or(...)`) instead of applying `?` directly into a `Result`.
 2. **Every driver future must be polled concurrently**: Poll `drive_external_address_source`, `keep_alive`, and the traversal workflow together inside `tokio::select!`. Waiting for `wait_external_change` without polling `drive_external_address_source` would deadlock forever.
 
-**Integration excerpt** — assumes the crate root enables `#![feature(impl_trait_in_assoc_type)]` (required by `SocketSource::NextChange`), and that the discovery QUIC connection (`discovery_handle`) and the end-to-end QUIC connection (`client_handle` or `entity_handle`) already have their `SharedConnectionDriver` and `kasen_handshake` tasks spawned over a UDP `EndpointChoices` (`Network`) whose `Links` is `Sum![SocketLink]`, sharing the same local `SocketAddr` (`local`). Because the endpoint wraps each link address in a one-member `Sum1<SocketAddr>` while `drive_client_beside` / `drive_entity_*` expect `SocketLink` (`SocketAddr`), adapt `QadAddressSource` with `SocketSource` (see [`yukari/crates/yukari_udp_network/src/field.rs`](https://github.com/opengensokyonet/yukari/blob/main/crates/yukari_udp_network/src/field.rs#L59-L135) and [`:288-435`](https://github.com/opengensokyonet/yukari/blob/main/crates/yukari_udp_network/src/field.rs#L288-L435)):
+**Integration excerpt** — assumes the crate root enables `#![feature(impl_trait_in_assoc_type)]` (required by `SocketSource::NextChange`), and that the discovery QUIC connection (`discovery_handle`) and the end-to-end QUIC connection (`client_handle` or `entity_handle`) already have their `ConnectionDriver` and `kasen_handshake` tasks spawned over a UDP `EndpointChoices` (`Network`) whose `Links` is `Sum![SocketLink]`, sharing the same local `SocketAddr` (`local`). Because the endpoint wraps each link address in a one-member `Sum1<SocketAddr>` while `drive_client_beside` / `drive_entity_*` expect `SocketLink` (`SocketAddr`), adapt `QadAddressSource` with `SocketSource` (see [`yukari/crates/yukari_udp_network/src/field.rs`](https://github.com/opengensokyonet/yukari/blob/main/crates/yukari_udp_network/src/field.rs#L59-L135) and [`:288-435`](https://github.com/opengensokyonet/yukari/blob/main/crates/yukari_udp_network/src/field.rs#L288-L435)):
 
 ```rust
 // Requires `#![feature(impl_trait_in_assoc_type)]` at the crate root.
@@ -301,6 +311,8 @@ assert!(lab.net.fates()[fallback_mark..].iter().any(|f| {
 3. **Coordinated punching and path status**: Once the entity publishes candidate addresses, the client requests pairing (`PAIR_PATH`) so both sides send probes toward each other's external mappings within the NAT pinhole window. Multipath `PATH_STATUS_AVAILABLE` / `PATH_STATUS_BACKUP` preferences let the sending strategy prefer the validated direct path while keeping the forwarder path as standby.
 
 ## Failure and shutdown
+
+Address-table updates detach observer notifications before releasing the lock. If a waker panics, the other observers still receive their notifications. Normal delivery then resumes the first panic. Cleanup suppresses further wake panics during unwinding.
 
 - **Discovery table closure**: Dropping a single `SourceRegistration` (for instance when one QAD source driver exits) clears that source's observations and wakes affected waiters, **but does not close `SharedAddressTable` by itself**. The table closes—causing `wait_external_change` to yield `None`—only when **`writer_count == 0 && source_count == 0`** (all `SharedAddressWriter` clones and all `SourceRegistration` handles have been dropped; see [`yukari_address/src/shared.rs`](https://github.com/opengensokyonet/yukari/blob/main/crates/yukari_address/src/shared.rs#L346-L354) and [lines 463–470](https://github.com/opengensokyonet/yukari/blob/main/crates/yukari_address/src/shared.rs#L463-L470)). While the host still holds `table.writer`, observe `drive_external_address_source` exiting in `tokio::select!` (or drop `table.writer` during shutdown) rather than expecting a single source exit to yield `None`.
 - **Short NAT mapping timeouts**: When an idle NAT mapping expires faster than the keepalive interval (tested in [`nat_matrix/short_timeout.rs`](https://github.com/opengensokyonet/yukari/blob/main/crates/yukari_memory_network/tests/hole_punching/nat_matrix/short_timeout.rs#L91-L144)), the QAD observer loses the mapping, the entity withdraws the stale candidate, path 1 is abandoned after consent timeout, and traffic continues on `PathId::ZERO`.

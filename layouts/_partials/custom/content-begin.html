@@ -54,9 +54,9 @@
                 href="{{ .url }}"
                 target="_blank"
                 rel="noreferrer"
-                title="{{ $key }} {{ .version }} — {{ .source }}"
+                title="{{ .package | default $key }} {{ .version }} — {{ .source }}"
               >
-                <span class="ogn-crate-name">{{ $key }}</span>
+                <span class="ogn-crate-name">{{ .package | default $key }}</span>
                 <code class="ogn-crate-ver">{{ .version }}</code>
               </a>
             {{- end -}}

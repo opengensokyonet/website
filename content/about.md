@@ -17,22 +17,14 @@ To keep implementation progress distinct from long-term design goals, work acros
 
 ### Available today
 
-The core Rust networking stack is implemented and testable today across ten public repositories under [github.com/opengensokyonet](https://github.com/opengensokyonet):
+The nine Rust workspaces publish [106 library packages](/docs/0.1-alpha/crates/package-index/) on crates.io. Use individual packages for `sakuya`, `hatate` and `yukari`. The other six workspaces also publish [umbrella crates](/docs/0.1-alpha/crates/feature-matrix/).
 
-- **Published on crates.io (`0.1.0-alpha.2` / `0.1.0-alpha.1`):**
-  - `nitori_snafu` (`0.1.0-alpha.2`) and `nitori_snafu_derive` (`0.1.0-alpha.1`) — SNAFU `0.9.2` fork adding conditional diagnostic bounds.
-  - `nitori` and its twenty-one subcrates (`0.1.0-alpha.2`, 22 packages total) — resource-lending async calls, connection drivers, byte/item I/O, staged codecs, TLV envelopes, buffers, clocks, runtime traits, and crypto capability traits.
-- **Pre-release (`0.1.0-alpha.1`, preparing for crates.io rollout):**
-  - `kasen` (TLS 1.3 handshake for QUIC and record streams, authenticated record streams, OS-native X.509 verifier), `iku` (version-independent HTTP semantics, URIs, structured fields, pseudo-headers, field coding, capsules, WebTransport primitives), `kyouko` (HTTP/1.0 and HTTP/1.1), `kosuzu` (HTTP/2 and HPACK), and `mystia` (Media over QUIC Transport `draft-23` wire format, transport traits, in-memory transport, and session layer).
-- **Runnable on Git `main` (targeting `0.1.0-alpha.1`):**
-  - `sakuya` (QUIC v1/v2 transport, packet protection, recovery, streams, endpoints, UDP adapters, DATAGRAM, `RESET_STREAM_AT`, Multipath, Address Discovery, qlog) and `hatate` (HTTP/3, QPACK, Extended CONNECT, HTTP Datagrams, WebTransport `draft-17`, and `sakuya` QUIC adapter).
-
-All protocol APIs remain experimental and require nightly Rust (tested with `nightly-2026-12-22`).
+The libraries cover async I/O, codecs, TLS 1.3, QUIC, HTTP/1.1, HTTP/2, HTTP/3 and WebTransport. They share `nitori_snafu` `0.1.0-alpha.2` for error handling. The protocol APIs are experimental and use `nightly-2026-12-22`.
 
 ### Experimental integrations
 
-- **Multipath QUIC NAT traversal (`yukari`, Git `main`):** Implemented and tested across in-memory NAT simulations, a rootless Linux nftables NAT lab, and real-UDP field tools. Using it requires statically composing `sakuya` Multipath QUIC with `yukari_connection::Part`, supplying an initial forwarder path, and running external address-discovery, candidate-publishing, and hole-punching tasks.
-- **Media over QUIC transports (`mystia`):** The MOQT session engine (`mystia_session`) currently runs over its deterministic in-memory transport (`mystia_transport_memory`). Adapters binding `mystia_transport` to `sakuya` (Raw QUIC) and `hatate` (WebTransport) are planned and not yet included.
+- [NAT traversal](/docs/0.1-alpha/guides/nat-traversal/) uses `yukari` with Multipath QUIC. Applications provide an initial forwarder path and run address discovery, candidate publication and hole punching alongside the connection.
+- [Media over QUIC](/docs/0.1-alpha/guides/media-over-quic/) implements MOQT draft-23. Enable `transport-sakuya` for raw QUIC, `transport-hatate` for WebTransport or `transport-memory` for deterministic tests.
 
 ### Protocol design (not yet implemented in the Rust crates)
 

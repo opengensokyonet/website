@@ -10,7 +10,7 @@ params:
     - nitori
 ---
 
-Nitori ships two `std` cryptographic backends implementing all [`nitori_crypto`](/docs/0.1-alpha/nitori/crypto/) capability traits (`#![forbid(unsafe_code)]`, both building on stable Rust): **`nitori_crypto_ring`** (`RingBackend`) and **`nitori_crypto_aws_lc`** (`AwsLcBackend`). Both backend types are zero-sized, stateless, `Copy` unit structs whose `Issuer::Token` is private inside each crate so `Supported<Backend, _>` values cannot be forged externally.
+Nitori ships two `std` cryptographic backends implementing all [`nitori_crypto`](/docs/0.1-alpha/nitori/crypto/) capability traits: **`nitori_crypto_ring`** (`RingBackend`) and **`nitori_crypto_aws_lc`** (`AwsLcBackend`). Both backend types are zero-sized, stateless, `Copy` unit structs whose `Issuer::Token` is private inside each crate so `Supported<Backend, _>` values cannot be forged externally.
 
 ---
 
@@ -19,13 +19,14 @@ Nitori ships two `std` cryptographic backends implementing all [`nitori_crypto`]
 Choose a backend either through the `nitori` umbrella crate ([`nitori/Cargo.toml:45–46`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori/Cargo.toml#L45-L46)) or directly by subcrate:
 
 ```toml
-# Via the umbrella crate:
-nitori = { version = "0.1.0-alpha.2", features = ["ring"] }   # enables std + crypto + nitori_crypto_ring
-# or:
-nitori = { version = "0.1.0-alpha.2", features = ["aws-lc"] } # enables std + crypto + nitori_crypto_aws_lc
+[dependencies]
+# Choose one backend.
+nitori = { version = "0.1.0-alpha.3", features = ["ring"] }   # enables std + crypto + nitori_crypto_ring
+# Alternatively, replace the dependency above with the following line.
+# nitori = { version = "0.1.0-alpha.3", features = ["aws-lc"] } # enables std + crypto + nitori_crypto_aws_lc
 
 # Or directly (useful when opting into `fixed-x25519` for deterministic RFC 8448 tests):
-nitori_crypto_aws_lc = { version = "0.1.0-alpha.2", features = ["fixed-x25519"] }
+# nitori_crypto_aws_lc = { version = "0.1.0-alpha.3", features = ["fixed-x25519"] }
 ```
 
 ---
@@ -34,18 +35,52 @@ nitori_crypto_aws_lc = { version = "0.1.0-alpha.2", features = ["fixed-x25519"] 
 
 Verified directly against [`nitori_crypto_ring/README.md`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_crypto_ring/README.md) and [`nitori_crypto_aws_lc/README.md`](https://github.com/opengensokyonet/nitori/blob/main/crates/nitori_crypto_aws_lc/README.md):
 
-| Dimension | `nitori_crypto_ring` (`RingBackend`) | `nitori_crypto_aws_lc` (`AwsLcBackend`) |
-| --- | --- | --- |
-| **Underlying library** | `ring` 0.17 | `aws-lc-rs` 1.19 (compiles AWS-LC C sources) |
-| **Build requirements** | C compiler only (no CMake required) | C compiler **and CMake** |
-| **`Hash`, `Hmac`, `Hkdf`** | SHA-256, SHA-384 | SHA-256, SHA-384 |
-| **`Aead`, `HeaderProtection`** | AES-128-GCM, AES-256-GCM, ChaCha20-Poly1305 | AES-128-GCM, AES-256-GCM, ChaCha20-Poly1305 |
-| **`KeyExchange` groups** | `X25519`, `secp256r1`, `secp384r1` | `X25519MLKEM768` (RFC 10024), `X25519`, `secp256r1`, `secp384r1`, `secp521r1`, `MLKEM768` |
-| **`SignatureVerify`** | ECDSA P-256/P-384, Ed25519, RSA-PSS (`rsae` SHA-256/384/512), RSA PKCS#1 v1.5 (cert verification; 2048–8192-bit RSA) | Adds **`ecdsa_secp521r1_sha512`** alongside all `ring` verification schemes (2048–8192-bit RSA) |
-| **Local `RsaSigningKey`** | RSA-PSS only; **2048–4096 bits**, requires public exponent `e >= 65537` | RSA-PSS only; **2048–8192 bits**, no `e >= 65537` restriction |
-| **Local `EcdsaSigningKey`** | **P-256 and P-384 only**; `PrivateKeyDer::Sec1` strictly enforces RFC 5915 `ECPrivateKey` (rejects missing `publicKey`, explicit curve params, or PKCS#8 bytes in `Sec1`) | **P-256, P-384, and P-521**; `PrivateKeyDer::Sec1` accepts missing `publicKey`, explicit curve params, and PKCS#8 bytes |
-| **Local `Ed25519SigningKey`** | PKCS#8 (`from_der` rejects other formats with `UnsupportedFormat`) | PKCS#8 (`from_der` rejects other formats with `UnsupportedFormat`) |
-| **Deterministic X25519 testing** | Not provided | Opt-in **`fixed-x25519`** feature exposes `FixedX25519` (implements `KeyExchange` only, e.g. RFC 8448 trace reproduction) |
+**Underlying library**
+
+- Ring — `ring` 0.17.
+- AWS-LC — `aws-lc-rs` 1.19 (compiles AWS-LC C sources).
+
+**Build requirements**
+
+- Ring — C compiler only (no CMake required).
+- AWS-LC — C compiler **and CMake**.
+
+**`Hash`, `Hmac`, `Hkdf`**
+
+Both backends support SHA-256, SHA-384.
+
+**`Aead`, `HeaderProtection`**
+
+Both backends support AES-128-GCM, AES-256-GCM, ChaCha20-Poly1305.
+
+**`KeyExchange` groups**
+
+- Ring — `X25519`, `secp256r1`, `secp384r1`.
+- AWS-LC — `X25519MLKEM768` (RFC 10024), `X25519`, `secp256r1`, `secp384r1`, `secp521r1`, `MLKEM768`.
+
+**`SignatureVerify`**
+
+- Ring — ECDSA P-256/P-384, Ed25519, RSA-PSS (`rsae` SHA-256/384/512), RSA PKCS#1 v1.5 (cert verification; 2048–8192-bit RSA).
+- AWS-LC — Adds **`ecdsa_secp521r1_sha512`** alongside all `ring` verification schemes (2048–8192-bit RSA).
+
+**Local `RsaSigningKey`**
+
+- Ring — RSA-PSS only; **2048–4096 bits**, requires public exponent `e >= 65537`.
+- AWS-LC — RSA-PSS only; **2048–8192 bits**, no `e >= 65537` restriction.
+
+**Local `EcdsaSigningKey`**
+
+- Ring — **P-256 and P-384 only**; `PrivateKeyDer::Sec1` strictly enforces RFC 5915 `ECPrivateKey` (rejects missing `publicKey`, explicit curve params, or PKCS#8 bytes in `Sec1`).
+- AWS-LC — **P-256, P-384, and P-521**; `PrivateKeyDer::Sec1` accepts missing `publicKey`, explicit curve params, and PKCS#8 bytes.
+
+**Local `Ed25519SigningKey`**
+
+Both backends support PKCS#8 (`from_der` rejects other formats with `UnsupportedFormat`).
+
+**Deterministic X25519 testing**
+
+- Ring — Not provided.
+- AWS-LC — Opt-in **`fixed-x25519`** feature exposes `FixedX25519` (implements `KeyExchange` only, e.g. RFC 8448 trace reproduction).
 
 ---
 
